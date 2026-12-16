@@ -3,6 +3,7 @@ from datetime import datetime
 from fastapi import FastAPI
 from pydantic import BaseModel
 from enum import Enum
+from fastapi import FastAPI, HTTPException
 
 app = FastAPI(title="Sistema de Chamados")
 
@@ -11,6 +12,10 @@ class Prioridade(str, Enum):
     media = "media"
     alta = "alta"
 
+class StatusChamado(str, Enum):
+    aberto = "aberto"
+    em_andamento = "em_andamento"
+    resolvido = "resolvido"
 
 class ChamadoCriar(BaseModel):
     titulo: str
@@ -20,7 +25,7 @@ class ChamadoCriar(BaseModel):
 
 class Chamado(ChamadoCriar):
     id: int
-    status: str
+    status: StatusChamado
     criado_em: datetime
 
 
@@ -43,7 +48,7 @@ def abrir_chamado(dados: ChamadoCriar):
     global proximo_id
     chamado = Chamado(
         id=proximo_id,
-        status="aberto",
+        status=StatusChamado.aberto,
         criado_em=datetime.now(),
         titulo=dados.titulo,
         descricao=dados.descricao,
@@ -57,3 +62,11 @@ def abrir_chamado(dados: ChamadoCriar):
 @app.get("/chamados", response_model=list[Chamado])
 def listar_chamados():
     return chamados
+
+
+@app.get("/chamados/{chamado_id}", response_model=Chamado)
+def buscar_chamado(chamado_id: int):
+    for chamado in chamados:
+        if chamado.id == chamado_id:
+            return chamado
+    raise HTTPException(status_code=404, detail="Chamado não encontrado")
