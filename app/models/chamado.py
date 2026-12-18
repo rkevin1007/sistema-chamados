@@ -24,9 +24,7 @@ class Chamado(Base):
     cliente_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
     tecnico_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"), index=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora_utc, index=True)
-    atualizado_em: Mapped[datetime] = mapped_column(
-        DateTime, default=agora_utc, onupdate=agora_utc
-    )
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime, default=agora_utc, onupdate=agora_utc)
 
     cliente: Mapped[Usuario] = relationship(foreign_keys=[cliente_id])
     tecnico: Mapped[Usuario | None] = relationship(foreign_keys=[tecnico_id])

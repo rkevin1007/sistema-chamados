@@ -10,7 +10,9 @@ class ChamadoCriar(BaseModel):
 
     titulo: str = Field(min_length=5, max_length=150, examples=["Estou sem internet"])
     descricao: str = Field(
-        min_length=10, max_length=5000, examples=["A luz LOS do roteador está vermelha desde as 8h."]
+        min_length=10,
+        max_length=5000,
+        examples=["A luz LOS do roteador está vermelha desde as 8h."],
     )
     prioridade: Prioridade
 

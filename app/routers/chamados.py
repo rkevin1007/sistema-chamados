@@ -26,7 +26,9 @@ def listar_chamados(
     busca: Annotated[
         str | None, Query(max_length=100, description="Título, descrição ou número (ex.: CH-12)")
     ] = None,
-    meus: Annotated[bool, Query(description="Técnico: só os chamados sob sua responsabilidade")] = False,
+    meus: Annotated[
+        bool, Query(description="Técnico: só os chamados sob sua responsabilidade")
+    ] = False,
     ordenar: Literal["recentes", "antigos", "urgencia"] = "recentes",
     pagina: Annotated[int, Query(ge=1)] = 1,
     tamanho: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -58,6 +60,8 @@ def assumir_chamado(chamado_id: int, sessao: SessaoDep, usuario: EquipeDep):
 
 
 @router.patch("/{chamado_id}/status", response_model=ChamadoDetalhe)
-def atualizar_status(chamado_id: int, dados: AtualizarStatus, sessao: SessaoDep, usuario: EquipeDep):
-    """Transições: aguardando → em atendimento → resolvido. Só o admin reabre (resolvido → aguardando)."""
+def atualizar_status(
+    chamado_id: int, dados: AtualizarStatus, sessao: SessaoDep, usuario: EquipeDep
+):
+    """Aguardando → em atendimento → resolvido. Só o admin reabre (resolvido → aguardando)."""
     return servico.atualizar_status(sessao, usuario, chamado_id, dados.status)
