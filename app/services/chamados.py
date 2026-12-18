@@ -119,7 +119,9 @@ def assumir_chamado(sessao: Session, usuario: Usuario, chamado_id: int) -> Chama
     """O técnico vira o responsável. Se o chamado estava aguardando, o atendimento começa."""
     chamado = buscar_chamado(sessao, usuario, chamado_id)
     if chamado.status == StatusChamado.resolvido:
-        raise Conflito("Chamado resolvido não pode ser assumido. Peça ao administrador para reabrir")
+        raise Conflito(
+            "Chamado resolvido não pode ser assumido. Peça ao administrador para reabrir"
+        )
     if chamado.tecnico_id == usuario.id:
         raise Conflito("Você já é o técnico responsável por este chamado")
     if chamado.tecnico_id is not None and usuario.perfil != Perfil.admin:

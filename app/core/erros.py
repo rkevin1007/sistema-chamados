@@ -5,10 +5,12 @@ em app/main.py converte cada um na resposta certa. Assim todas as rotas
 respondem erros no mesmo formato: {"detail": "mensagem"}.
 """
 
+from typing import ClassVar
+
 
 class ErroDeNegocio(Exception):
     status_code = 400
-    headers: dict[str, str] | None = None
+    headers: ClassVar[dict[str, str] | None] = None
 
     def __init__(self, detalhe: str):
         super().__init__(detalhe)
@@ -19,7 +21,7 @@ class NaoAutenticado(ErroDeNegocio):
     """401: não mandou token, ou o token é inválido/expirado."""
 
     status_code = 401
-    headers = {"WWW-Authenticate": "Bearer"}
+    headers: ClassVar[dict[str, str] | None] = {"WWW-Authenticate": "Bearer"}
 
 
 class SemPermissao(ErroDeNegocio):
@@ -35,6 +37,6 @@ class NaoEncontrado(ErroDeNegocio):
 
 
 class Conflito(ErroDeNegocio):
-    """409: o pedido é válido, mas conflita com o estado atual (email repetido, transição inválida...)."""
+    """409: pedido válido, mas conflita com o estado atual (email repetido, transição...)."""
 
     status_code = 409

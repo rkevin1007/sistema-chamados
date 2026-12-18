@@ -49,8 +49,12 @@ def calcular_indicadores(sessao: Session) -> Indicadores:
         select(
             Usuario.id,
             Usuario.nome,
-            func.coalesce(func.sum(case((Chamado.status == StatusChamado.em_andamento, 1), else_=0)), 0),
-            func.coalesce(func.sum(case((Chamado.status == StatusChamado.resolvido, 1), else_=0)), 0),
+            func.coalesce(
+                func.sum(case((Chamado.status == StatusChamado.em_andamento, 1), else_=0)), 0
+            ),
+            func.coalesce(
+                func.sum(case((Chamado.status == StatusChamado.resolvido, 1), else_=0)), 0
+            ),
         )
         .outerjoin(Chamado, Chamado.tecnico_id == Usuario.id)
         .where(Usuario.perfil == Perfil.tecnico, Usuario.ativo.is_(True))
@@ -68,7 +72,6 @@ def calcular_indicadores(sessao: Session) -> Indicadores:
         sem_tecnico=sem_tecnico or 0,
         tempo_medio_resolucao_horas=tempo_medio,
         tecnicos=[
-            DesempenhoTecnico(id=i, nome=n, em_andamento=a, resolvidos=r)
-            for i, n, a, r in tecnicos
+            DesempenhoTecnico(id=i, nome=n, em_andamento=a, resolvidos=r) for i, n, a, r in tecnicos
         ],
     )
