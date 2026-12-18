@@ -1,3 +1,13 @@
+# Python
 venv/
+.venv/
 __pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.db
+
+# Segredos: nunca vão para o git
 .env
+.env.*
+!.env.example
