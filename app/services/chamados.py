@@ -1,35 +1,165 @@
-"""Regras de negócio dos chamados. Não conhecem HTTP: recebem a sessão e dados validados."""
+"""Regras de negócio dos chamados: quem vê o quê, quem pode mudar o status e como."""
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import case, func, or_, select
+from sqlalchemy.orm import Session, selectinload
 
-from app.core.erros import NaoEncontrado
-from app.models import Chamado, StatusChamado
+from app.core.erros import Conflito, NaoEncontrado, SemPermissao
+from app.models import Chamado, HistoricoStatus, Perfil, Prioridade, StatusChamado, Usuario
 from app.schemas.chamado import ChamadoCriar
 
+ROTULO_STATUS = {
+    StatusChamado.aberto: "Aguardando",
+    StatusChamado.em_andamento: "Em atendimento",
+    StatusChamado.resolvido: "Resolvido",
+}
 
-def abrir_chamado(sessao: Session, dados: ChamadoCriar) -> Chamado:
-    chamado = Chamado(**dados.model_dump(), status=StatusChamado.aberto)
+# Transições permitidas e quais perfis podem fazer cada uma.
+# Qualquer outra (ex.: aberto -> resolvido, pulando o atendimento) é recusada com 409.
+TRANSICOES: dict[tuple[StatusChamado, StatusChamado], set[Perfil]] = {
+    (StatusChamado.aberto, StatusChamado.em_andamento): {Perfil.tecnico, Perfil.admin},
+    (StatusChamado.em_andamento, StatusChamado.resolvido): {Perfil.tecnico, Perfil.admin},
+    (StatusChamado.resolvido, StatusChamado.aberto): {Perfil.admin},  # reabrir
+}
+
+ORDENACOES = {
+    "recentes": (Chamado.criado_em.desc(), Chamado.id.desc()),
+    "antigos": (Chamado.criado_em.asc(), Chamado.id.asc()),
+    # Mais urgentes primeiro; empate: quem espera há mais tempo.
+    "urgencia": (
+        case(
+            (Chamado.prioridade == Prioridade.alta, 0),
+            (Chamado.prioridade == Prioridade.media, 1),
+            else_=2,
+        ),
+        Chamado.criado_em.asc(),
+    ),
+}
+
+# Carrega cliente e técnico junto com a lista (2 consultas extras no total),
+# em vez de 1 consulta por chamado (o famoso problema "N+1").
+_COM_PESSOAS = (selectinload(Chamado.cliente), selectinload(Chamado.tecnico))
+
+
+def _registrar_historico(
+    chamado: Chamado, usuario: Usuario, anterior: StatusChamado | None, novo: StatusChamado
+) -> None:
+    chamado.historico.append(
+        HistoricoStatus(usuario_id=usuario.id, status_anterior=anterior, status_novo=novo)
+    )
+
+
+def abrir_chamado(sessao: Session, cliente: Usuario, dados: ChamadoCriar) -> Chamado:
+    chamado = Chamado(**dados.model_dump(), status=StatusChamado.aberto, cliente_id=cliente.id)
+    _registrar_historico(chamado, cliente, None, StatusChamado.aberto)
     sessao.add(chamado)
     sessao.commit()
-    sessao.refresh(chamado)
-    return chamado
+    return buscar_chamado(sessao, cliente, chamado.id)
 
 
-def listar_chamados(sessao: Session) -> list[Chamado]:
-    return list(sessao.scalars(select(Chamado).order_by(Chamado.id)))
+def listar_chamados(
+    sessao: Session,
+    usuario: Usuario,
+    *,
+    status: StatusChamado | None,
+    prioridade: Prioridade | None,
+    busca: str | None,
+    meus: bool,
+    ordenar: str,
+    pagina: int,
+    tamanho: int,
+) -> tuple[list[Chamado], int]:
+    consulta = select(Chamado)
+
+    # Cliente só enxerga os próprios chamados, sempre: a regra fica no back-end.
+    if usuario.perfil == Perfil.cliente:
+        consulta = consulta.where(Chamado.cliente_id == usuario.id)
+    elif meus:
+        consulta = consulta.where(Chamado.tecnico_id == usuario.id)
+
+    if status:
+        consulta = consulta.where(Chamado.status == status)
+    if prioridade:
+        consulta = consulta.where(Chamado.prioridade == prioridade)
+    if busca and busca.strip():
+        termo = busca.strip()
+        condicoes = [Chamado.titulo.ilike(f"%{termo}%"), Chamado.descricao.ilike(f"%{termo}%")]
+        numero = termo.upper().removeprefix("CH-")
+        if numero.isdigit():
+            condicoes.append(Chamado.id == int(numero))
+        consulta = consulta.where(or_(*condicoes))
+
+    total = sessao.scalar(select(func.count()).select_from(consulta.subquery())) or 0
+    itens = sessao.scalars(
+        consulta.options(*_COM_PESSOAS)
+        .order_by(*ORDENACOES[ordenar])
+        .offset((pagina - 1) * tamanho)
+        .limit(tamanho)
+    ).all()
+    return list(itens), total
 
 
-def buscar_chamado(sessao: Session, chamado_id: int) -> Chamado:
-    chamado = sessao.get(Chamado, chamado_id)
-    if chamado is None:
+def buscar_chamado(sessao: Session, usuario: Usuario, chamado_id: int) -> Chamado:
+    chamado = sessao.scalar(
+        select(Chamado)
+        .where(Chamado.id == chamado_id)
+        .options(
+            *_COM_PESSOAS,
+            selectinload(Chamado.historico).selectinload(HistoricoStatus.usuario),
+        )
+        .execution_options(populate_existing=True)
+    )
+    # Para o cliente, chamado de outra pessoa responde 404 (e não 403):
+    # assim ninguém descobre quais números de chamado existem.
+    if chamado is None or (usuario.perfil == Perfil.cliente and chamado.cliente_id != usuario.id):
         raise NaoEncontrado("Chamado não encontrado")
     return chamado
 
 
-def atualizar_status(sessao: Session, chamado_id: int, status: StatusChamado) -> Chamado:
-    chamado = buscar_chamado(sessao, chamado_id)
-    chamado.status = status
+def assumir_chamado(sessao: Session, usuario: Usuario, chamado_id: int) -> Chamado:
+    """O técnico vira o responsável. Se o chamado estava aguardando, o atendimento começa."""
+    chamado = buscar_chamado(sessao, usuario, chamado_id)
+    if chamado.status == StatusChamado.resolvido:
+        raise Conflito("Chamado resolvido não pode ser assumido. Peça ao administrador para reabrir")
+    if chamado.tecnico_id == usuario.id:
+        raise Conflito("Você já é o técnico responsável por este chamado")
+    if chamado.tecnico_id is not None and usuario.perfil != Perfil.admin:
+        raise Conflito(f"Este chamado já está com {chamado.tecnico.nome}")
+
+    chamado.tecnico_id = usuario.id
+    if chamado.status == StatusChamado.aberto:
+        _registrar_historico(chamado, usuario, chamado.status, StatusChamado.em_andamento)
+        chamado.status = StatusChamado.em_andamento
     sessao.commit()
-    sessao.refresh(chamado)
-    return chamado
+    return buscar_chamado(sessao, usuario, chamado_id)
+
+
+def atualizar_status(
+    sessao: Session, usuario: Usuario, chamado_id: int, novo: StatusChamado
+) -> Chamado:
+    chamado = buscar_chamado(sessao, usuario, chamado_id)
+    atual = chamado.status
+
+    if novo == atual:
+        raise Conflito(f"O chamado já está como “{ROTULO_STATUS[novo]}”")
+    perfis_permitidos = TRANSICOES.get((atual, novo))
+    if perfis_permitidos is None:
+        raise Conflito(
+            f"Não é possível passar de “{ROTULO_STATUS[atual]}” para “{ROTULO_STATUS[novo]}”"
+        )
+    if usuario.perfil not in perfis_permitidos:
+        raise SemPermissao("Só o administrador pode reabrir um chamado resolvido")
+    if (
+        usuario.perfil == Perfil.tecnico
+        and chamado.tecnico_id is not None
+        and chamado.tecnico_id != usuario.id
+    ):
+        raise SemPermissao("Este chamado está com outro técnico")
+
+    # Quem inicia o atendimento de um chamado sem responsável passa a ser o responsável.
+    if novo == StatusChamado.em_andamento and chamado.tecnico_id is None:
+        chamado.tecnico_id = usuario.id
+
+    _registrar_historico(chamado, usuario, atual, novo)
+    chamado.status = novo
+    sessao.commit()
+    return buscar_chamado(sessao, usuario, chamado_id)
