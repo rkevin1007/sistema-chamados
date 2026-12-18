@@ -2,7 +2,6 @@
 
 import clsx from "clsx";
 import {
-  Check,
   ChevronsUpDown,
   Inbox,
   LayoutGrid,
@@ -12,19 +11,23 @@ import {
   Plus,
   Search,
   Table2,
+  Users,
   X,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { createContext, Suspense, useCallback, useContext, useEffect, useState } from "react";
 import { ChamadosProvider, useChamados } from "@/lib/chamados";
 import { useAtalho, useStatusApi } from "@/lib/hooks";
-import { definirPerfil, ehMeuChamado, PERFIS, useMeusChamados, usePerfil, type Perfil } from "@/lib/perfil";
+import type { Usuario } from "@/lib/api";
+import { PERFIS } from "@/lib/perfil";
+import { SessaoProvider, useSessao, useUsuario } from "@/lib/sessao";
 import { BotaoTema, SeletorTema } from "./botao-tema";
 import { Logo } from "./logo";
 import { NovoChamado } from "./novo-chamado";
 import { Paleta } from "./paleta";
+import { Avatar } from "./pessoa";
 import { Tecla } from "./ui";
 
 // Ações globais que qualquer tela pode chamar (abrir a busca ou um novo chamado).
@@ -33,14 +36,16 @@ export const useAcoes = () => useContext(AcoesContext);
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
-    <ChamadosProvider>
-      <Estrutura>{children}</Estrutura>
-    </ChamadosProvider>
+    <SessaoProvider>
+      <ChamadosProvider>
+        <Estrutura>{children}</Estrutura>
+      </ChamadosProvider>
+    </SessaoProvider>
   );
 }
 
 function Estrutura({ children }: { children: React.ReactNode }) {
-  const perfil = usePerfil();
+  const perfil = useUsuario()?.perfil;
   const [menuAberto, setMenuAberto] = useState(false);
   const [buscaAberta, setBuscaAberta] = useState(false);
   const [novoAberto, setNovoAberto] = useState(false);
@@ -128,39 +133,38 @@ function Estrutura({ children }: { children: React.ReactNode }) {
 
 type ItemMenu = { rotulo: string; href: string; icone: LucideIcon; contador?: number };
 
-function useItensMenu(perfil: Perfil | null | undefined): ItemMenu[] {
+function useItensMenu(usuario: Usuario | null | undefined): ItemMenu[] {
   const { chamados } = useChamados();
-  const meus = useMeusChamados();
   const lista = chamados ?? [];
   const aguardando = lista.filter((c) => c.status === "aberto").length;
 
-  if (perfil === "cliente") {
-    const emAberto = lista.filter(
-      (c) => meus && ehMeuChamado(meus, c) && c.status !== "resolvido",
-    ).length;
+  if (usuario?.perfil === "cliente") {
+    const emAberto = lista.filter((c) => c.status !== "resolvido").length;
     return [{ rotulo: "Meus chamados", href: "/cliente", icone: Inbox, contador: emAberto }];
   }
-  if (perfil === "tecnico") {
+  if (usuario?.perfil === "tecnico") {
     return [{ rotulo: "Fila de atendimento", href: "/tecnico", icone: ListChecks, contador: aguardando }];
   }
-  if (perfil === "admin") {
+  if (usuario?.perfil === "admin") {
     return [
       { rotulo: "Visão geral", href: "/admin", icone: LayoutGrid },
       { rotulo: "Fila de atendimento", href: "/tecnico", icone: ListChecks, contador: aguardando },
-      { rotulo: "Todos os chamados", href: "/admin/chamados", icone: Table2, contador: lista.length },
+      { rotulo: "Todos os chamados", href: "/admin/chamados", icone: Table2 },
+      { rotulo: "Usuários", href: "/admin/usuarios", icone: Users },
     ];
   }
   return [];
 }
 
 function MenuLateral({ aoNavegar }: { aoNavegar?: () => void }) {
-  const perfil = usePerfil();
-  const itens = useItensMenu(perfil);
+  const usuario = useUsuario();
+  const perfil = usuario?.perfil;
+  const itens = useItensMenu(usuario);
   const { abrirBusca, abrirNovoChamado } = useAcoes();
 
   return (
     <div className="flex h-full flex-col px-3 py-3">
-      <SeletorPerfil aoNavegar={aoNavegar} />
+      <MenuUsuario aoNavegar={aoNavegar} />
 
       <div className="mt-3 space-y-1">
         {perfil === "cliente" && (
@@ -240,34 +244,12 @@ function LinksMenu({
   });
 }
 
-function Avatar({ perfil, tamanho = "md" }: { perfil: Perfil; tamanho?: "sm" | "md" }) {
-  return (
-    <span
-      className={clsx(
-        "flex shrink-0 items-center justify-center rounded-md bg-gradient-to-br font-semibold text-white",
-        PERFIS[perfil].cor,
-        tamanho === "sm" ? "size-5 text-[9px]" : "size-6 text-[10px]",
-      )}
-    >
-      {PERFIS[perfil].iniciais}
-    </span>
-  );
-}
-
-/** Mostra quem está usando e permite trocar de perfil direto daqui. */
-function SeletorPerfil({ aoNavegar }: { aoNavegar?: () => void }) {
-  const perfil = usePerfil();
-  const router = useRouter();
+/** Quem está logado, com o atalho para sair. */
+function MenuUsuario({ aoNavegar }: { aoNavegar?: () => void }) {
+  const { usuario, sair } = useSessao();
   const [aberto, setAberto] = useState(false);
 
-  if (!perfil) return <div className="h-10" />;
-
-  function trocar(novo: Perfil | null) {
-    setAberto(false);
-    aoNavegar?.();
-    definirPerfil(novo);
-    router.push(novo ? PERFIS[novo].inicio : "/");
-  }
+  if (!usuario) return <div className="h-10" />;
 
   return (
     <div className="relative">
@@ -276,10 +258,10 @@ function SeletorPerfil({ aoNavegar }: { aoNavegar?: () => void }) {
         aria-expanded={aberto}
         className="flex h-10 w-full items-center gap-2.5 rounded-md px-2 text-left hover:bg-hover"
       >
-        <Avatar perfil={perfil} />
+        <Avatar usuario={usuario} />
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-[13px] font-medium text-texto">{PERFIS[perfil].nome}</span>
-          <span className="block text-[11px] text-suave">{PERFIS[perfil].rotulo}</span>
+          <span className="block truncate text-[13px] font-medium text-texto">{usuario.nome}</span>
+          <span className="block text-[11px] text-suave">{PERFIS[usuario.perfil].rotulo}</span>
         </span>
         <ChevronsUpDown className="size-3.5 text-apagado" />
       </button>
@@ -288,25 +270,21 @@ function SeletorPerfil({ aoNavegar }: { aoNavegar?: () => void }) {
         <>
           <div className="fixed inset-0 z-40" onClick={() => setAberto(false)} />
           <div className="animate-surgir absolute top-full left-0 z-50 mt-1 w-64 origin-top-left rounded-lg border border-linha bg-elevado p-1 shadow-2xl shadow-sombra">
-            <p className="px-2 pt-1 pb-1.5 text-[11px] font-medium text-apagado">Entrar como</p>
-            {(Object.keys(PERFIS) as Perfil[]).map((p) => (
-              <button
-                key={p}
-                onClick={() => trocar(p)}
-                className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-hover"
-              >
-                <Avatar perfil={p} tamanho="sm" />
-                <span className="flex-1 text-[13px] text-texto-2">
-                  {PERFIS[p].rotulo}
-                  <span className="text-apagado"> · {PERFIS[p].nome}</span>
-                </span>
-                {p === perfil && <Check className="size-3.5 text-suave" />}
-              </button>
-            ))}
+            <div className="flex items-center gap-2.5 px-2 py-2">
+              <Avatar usuario={usuario} tamanho="lg" />
+              <span className="min-w-0 leading-tight">
+                <span className="block truncate text-[13px] font-medium text-texto">{usuario.nome}</span>
+                <span className="block truncate text-xs text-suave">{usuario.email}</span>
+              </span>
+            </div>
             <div className="my-1 h-px bg-linha" />
             <button
-              onClick={() => trocar(null)}
-              className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] text-suave hover:bg-hover hover:text-texto"
+              onClick={() => {
+                setAberto(false);
+                aoNavegar?.();
+                void sair();
+              }}
+              className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] text-texto-2 hover:bg-hover hover:text-texto"
             >
               <LogOut className="size-3.5" />
               Sair

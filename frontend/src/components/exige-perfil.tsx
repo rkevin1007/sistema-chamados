@@ -1,13 +1,15 @@
 "use client";
 
-import { ShieldAlert, UserRound } from "lucide-react";
+import { LogIn, ShieldAlert } from "lucide-react";
 import Link from "next/link";
-import { PERFIS, usePerfil, type Perfil } from "@/lib/perfil";
-import { classesBotao, EstadoVazio, Skeleton } from "./ui";
+import { PERFIS, type Perfil } from "@/lib/perfil";
+import { useSessao } from "@/lib/sessao";
+import { classesBotao, EstadoVazio, ErroApi, Skeleton } from "./ui";
 
 /**
- * Controle de acesso no front-end: só mostra o conteúdo para os perfis permitidos.
- * (Quando a API tiver autenticação, ela também deve validar o perfil.)
+ * Só mostra o conteúdo para os perfis permitidos.
+ * O proxy.ts já redireciona antes, e a API valida de novo em cada rota:
+ * isto aqui é só a camada visual.
  */
 export function ExigePerfil({
   permitidos,
@@ -16,9 +18,13 @@ export function ExigePerfil({
   permitidos: Perfil[];
   children: React.ReactNode;
 }) {
-  const perfil = usePerfil();
+  const { usuario, erro, recarregar } = useSessao();
 
-  if (perfil === undefined) {
+  if (erro && usuario === undefined) {
+    return <ErroApi mensagem={erro.message} aoTentar={recarregar} />;
+  }
+
+  if (usuario === undefined) {
     return (
       <div className="space-y-3 p-6">
         <Skeleton className="h-5 w-48" />
@@ -28,23 +34,23 @@ export function ExigePerfil({
     );
   }
 
-  if (perfil === null) {
+  if (usuario === null) {
     return (
       <EstadoVazio
         className="my-auto"
-        icone={UserRound}
-        titulo="Escolha como quer entrar"
-        descricao="Entre como cliente, técnico ou administrador para usar o sistema."
+        icone={LogIn}
+        titulo="Sua sessão terminou"
+        descricao="Entre de novo para continuar de onde parou."
         acao={
           <Link href="/" className={classesBotao()}>
-            Escolher perfil
+            Entrar
           </Link>
         }
       />
     );
   }
 
-  if (!permitidos.includes(perfil)) {
+  if (!permitidos.includes(usuario.perfil)) {
     return (
       <EstadoVazio
         className="my-auto"
@@ -52,9 +58,9 @@ export function ExigePerfil({
         titulo="Você não tem acesso a esta área"
         descricao={`Ela é exclusiva para ${permitidos
           .map((p) => PERFIS[p].rotulo.toLowerCase())
-          .join(" e ")}. Você entrou como ${PERFIS[perfil].rotulo.toLowerCase()}.`}
+          .join(" e ")}.`}
         acao={
-          <Link href={PERFIS[perfil].inicio} className={classesBotao("secundario")}>
+          <Link href={PERFIS[usuario.perfil].inicio} className={classesBotao("secundario")}>
             Voltar para o início
           </Link>
         }

@@ -7,7 +7,6 @@ import { useState } from "react";
 import { api, ApiError, type Prioridade } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
 import { codigo, ORDEM_PRIORIDADE, PRIORIDADE } from "@/lib/format";
-import { registrarMeuChamado } from "@/lib/perfil";
 import { IconePrioridade } from "./icones";
 import { useToast } from "./toast";
 import { Botao, Tecla } from "./ui";
@@ -23,7 +22,7 @@ const SUGESTOES: { titulo: string; prioridade: Prioridade; icone: typeof WifiOff
 export function NovoChamado({ aoFechar }: { aoFechar: () => void }) {
   const router = useRouter();
   const notificar = useToast();
-  const { adicionar } = useChamados();
+  const { atualizarNaLista } = useChamados();
 
   const [titulo, setTitulo] = useState("");
   const [descricao, setDescricao] = useState("");
@@ -48,8 +47,7 @@ export function NovoChamado({ aoFechar }: { aoFechar: () => void }) {
         descricao: descricao.trim(),
         prioridade,
       });
-      registrarMeuChamado(chamado);
-      adicionar(chamado);
+      atualizarNaLista(chamado);
       notificar({
         tipo: "sucesso",
         titulo: `Chamado ${codigo(chamado.id)} aberto`,

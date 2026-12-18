@@ -7,11 +7,13 @@ import { useState } from "react";
 import { CampoBusca, FiltroPrioridade } from "@/components/filtros";
 import { IconePrioridade, IconeStatus } from "@/components/icones";
 import { BotaoProximoPasso, MenuStatus } from "@/components/menu-status";
+import { Avatar } from "@/components/pessoa";
 import { BarraPagina, EstadoVazio, ErroApi, Skeleton } from "@/components/ui";
 import type { Chamado, Prioridade, StatusChamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
 import { codigo, idade, ORDEM_STATUS, ordenarPorUrgencia, STATUS } from "@/lib/format";
 import { useAgora } from "@/lib/hooks";
+import { useUsuario } from "@/lib/sessao";
 
 /**
  * Fila do técnico: chamados agrupados por status, como um quadro.
@@ -20,6 +22,8 @@ import { useAgora } from "@/lib/hooks";
  */
 export function FilaAtendimento() {
   const { chamados, erro, carregando, recarregar, destaque } = useChamados();
+  const usuario = useUsuario();
+  const [soMeus, setSoMeus] = useState(false);
   const [prioridade, setPrioridade] = useState<Prioridade | "todas">("todas");
   const [busca, setBusca] = useState("");
   const [mostrarResolvidos, setMostrarResolvidos] = useState(false);
@@ -27,6 +31,7 @@ export function FilaAtendimento() {
   const lista = chamados ?? [];
   const termo = busca.trim().toLowerCase();
   const filtrados = lista
+    .filter((c) => !soMeus || c.tecnico?.id === usuario?.id)
     .filter((c) => prioridade === "todas" || c.prioridade === prioridade)
     .filter(
       (c) =>
@@ -38,7 +43,7 @@ export function FilaAtendimento() {
     .sort(ordenarPorUrgencia);
 
   const pendentes = lista.filter((c) => c.status !== "resolvido").length;
-  const filtrando = prioridade !== "todas" || termo !== "";
+  const filtrando = soMeus || prioridade !== "todas" || termo !== "";
 
   return (
     <>
@@ -57,7 +62,22 @@ export function FilaAtendimento() {
 
       {/* Filtros */}
       <div className="flex flex-col gap-2 border-b border-linha px-4 py-2.5 sm:flex-row sm:items-center sm:px-6">
-        <FiltroPrioridade valor={prioridade} aoMudar={setPrioridade} />
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setSoMeus((v) => !v)}
+            aria-pressed={soMeus}
+            className={clsx(
+              "inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition",
+              soMeus
+                ? "border-destaque/40 bg-destaque/10 text-destaque"
+                : "border-linha text-suave hover:bg-hover hover:text-texto-2",
+            )}
+          >
+            {usuario && <Avatar usuario={usuario} tamanho="xs" />}
+            Só os meus
+          </button>
+          <FiltroPrioridade valor={prioridade} aoMudar={setPrioridade} />
+        </div>
         <div className="hidden flex-1 sm:block" />
         <p className="hidden text-xs text-apagado xl:block">Ordenado por prioridade e tempo de espera</p>
         <CampoBusca valor={busca} aoMudar={setBusca} />
@@ -179,15 +199,25 @@ function Linha({ chamado, destacado }: { chamado: Chamado; destacado: boolean })
         </span>
         <span className="hidden min-w-0 truncate text-xs text-apagado md:block">{chamado.descricao}</span>
       </Link>
+      <span
+        className="hidden w-28 shrink-0 items-center gap-1.5 truncate text-xs text-suave lg:flex"
+        title={chamado.tecnico ? `Responsável: ${chamado.tecnico.nome}` : "Ninguém assumiu ainda"}
+      >
+        {chamado.tecnico ? (
+          <>
+            <Avatar usuario={chamado.tecnico} tamanho="xs" />
+            <span className="truncate">{chamado.tecnico.nome}</span>
+          </>
+        ) : (
+          <span className="text-apagado">Sem técnico</span>
+        )}
+      </span>
       <span className="w-10 shrink-0 text-right text-xs text-apagado tabular-nums" title="Tempo desde a abertura">
         {idade(chamado.criado_em, agora)}
       </span>
-      <BotaoProximoPasso
-        chamado={chamado}
-        tamanho="sm"
-        curto
-        className="w-24 max-sm:hidden"
-      />
+      <span className="flex w-24 shrink-0 justify-end max-sm:hidden">
+        <BotaoProximoPasso chamado={chamado} tamanho="sm" curto className="w-24" />
+      </span>
     </div>
   );
 }
