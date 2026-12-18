@@ -1,20 +1,23 @@
 "use client";
 
-import { FileSearch, Info, ShieldAlert } from "lucide-react";
+import { FileSearch, Hand, Info } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useCallback, useState } from "react";
 import { ExigePerfil } from "@/components/exige-perfil";
 import { IconePrioridade, IconeStatus } from "@/components/icones";
 import { BotaoProximoPasso, MenuStatus } from "@/components/menu-status";
-import { BarraPagina, classesBotao, EstadoVazio, ErroApi, Etapas, Skeleton } from "@/components/ui";
-import type { Chamado, StatusChamado } from "@/lib/api";
+import { Avatar, Pessoa } from "@/components/pessoa";
+import { BarraPagina, Botao, classesBotao, EstadoVazio, ErroApi, Etapas, Skeleton } from "@/components/ui";
+import { api, ApiError, type Chamado, type ChamadoDetalhe, type StatusChamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
 import { codigo, formatarData, PRIORIDADE, STATUS, tempoDecorrido } from "@/lib/format";
-import { useAgora } from "@/lib/hooks";
-import { ehMeuChamado, useMeusChamados, usePerfil } from "@/lib/perfil";
+import { useAgora, useAtualizacaoAutomatica } from "@/lib/hooks";
+import { podeRedistribuir } from "@/lib/regras";
+import { useUsuario } from "@/lib/sessao";
 
 const MENSAGEM_CLIENTE: Record<StatusChamado, string> = {
-  aberto: "Seu chamado está na fila. Um técnico vai começar o atendimento em breve.",
+  aberto: "Seu chamado está na fila. Um técnico vai assumir o atendimento em breve.",
   em_andamento: "Um técnico já está cuidando do seu chamado.",
   resolvido: "Chamado resolvido. Se o problema voltar, é só abrir um novo.",
 };
@@ -36,43 +39,49 @@ export function DetalheChamado() {
 function Conteudo() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
-  const perfil = usePerfil();
-  const meus = useMeusChamados();
-  const { chamados, erro, carregando, recarregar } = useChamados();
+  const idValido = Number.isInteger(id) && id > 0;
+  const usuario = useUsuario();
+  const { atualizarNaLista, assumir } = useChamados();
 
-  const voltar = perfil ? VOLTAR[perfil] : VOLTAR.cliente;
-  const chamado = chamados?.find((c) => c.id === id);
-  const podeAlterar = perfil === "tecnico" || perfil === "admin";
+  const [chamado, setChamado] = useState<ChamadoDetalhe | null>(null);
+  const [erro, setErro] = useState<ApiError | null>(null);
 
+  // O detalhe vem direto da API (GET /chamados/{id}), com o histórico completo.
+  const carregar = useCallback(async () => {
+    if (!idValido) return;
+    try {
+      setChamado(await api.buscarChamado(id));
+      setErro(null);
+    } catch (e) {
+      setErro(e instanceof ApiError ? e : new ApiError("desconhecido", String(e)));
+    }
+  }, [id, idValido]);
+
+  useAtualizacaoAutomatica(carregar, 15_000);
+
+  // Depois de uma ação, busca de novo para trazer o histórico atualizado.
+  const aposMudar = useCallback(
+    (atualizado: Chamado) => {
+      atualizarNaLista(atualizado);
+      void carregar();
+    },
+    [atualizarNaLista, carregar],
+  );
+
+  const voltar = usuario ? VOLTAR[usuario.perfil] : VOLTAR.cliente;
   const trilha = (
     <>
       <Link href={voltar.href} className="min-w-0 truncate text-suave transition hover:text-texto">
         {voltar.rotulo}
       </Link>
       <span className="text-apagado">›</span>
-      <span className="shrink-0 font-mono whitespace-nowrap text-texto">{Number.isInteger(id) && id > 0 ? codigo(id) : "—"}</span>
+      <span className="shrink-0 font-mono whitespace-nowrap text-texto">
+        {idValido ? codigo(id) : "—"}
+      </span>
     </>
   );
 
-  if (erro && !chamados) {
-    return (
-      <>
-        <BarraPagina trilha={trilha} />
-        <ErroApi mensagem={erro.message} aoTentar={recarregar} />
-      </>
-    );
-  }
-
-  if (carregando || meus === undefined) {
-    return (
-      <>
-        <BarraPagina trilha={trilha} />
-        <DetalheChamadoSkeleton />
-      </>
-    );
-  }
-
-  if (!chamado) {
+  if (!idValido || erro?.tipo === "nao_encontrado") {
     return (
       <>
         <BarraPagina trilha={trilha} />
@@ -80,7 +89,7 @@ function Conteudo() {
           className="my-auto"
           icone={FileSearch}
           titulo="Chamado não encontrado"
-          descricao="Confira o número. Os chamados são apagados quando a API é reiniciada."
+          descricao="Confira o número. Se o chamado for de outra pessoa, ele não aparece para você."
           acao={
             <Link href={voltar.href} className={classesBotao("secundario")}>
               Voltar para {voltar.rotulo.toLowerCase()}
@@ -91,24 +100,50 @@ function Conteudo() {
     );
   }
 
-  // Cliente só pode ver os chamados que ele mesmo abriu.
-  if (perfil === "cliente" && !ehMeuChamado(meus, chamado)) {
+  if (erro && !chamado) {
     return (
       <>
         <BarraPagina trilha={trilha} />
-        <EstadoVazio
-          className="my-auto"
-          icone={ShieldAlert}
-          titulo="Este chamado não é seu"
-          descricao="Você só pode acompanhar os chamados que abriu."
-        />
+        <ErroApi mensagem={erro.message} aoTentar={carregar} />
       </>
     );
   }
 
+  if (!chamado) {
+    return (
+      <>
+        <BarraPagina trilha={trilha} />
+        <DetalheChamadoSkeleton />
+      </>
+    );
+  }
+
+  const ehEquipe = usuario?.perfil !== "cliente";
+
   return (
     <>
-      <BarraPagina trilha={trilha} acoes={podeAlterar && <BotaoProximoPasso chamado={chamado} curto="celular" />} />
+      <BarraPagina
+        trilha={trilha}
+        acoes={
+          ehEquipe && (
+            <>
+              {podeRedistribuir(chamado, usuario) && (
+                <Botao
+                  variante="secundario"
+                  onClick={async () => {
+                    const atualizado = await assumir(chamado);
+                    if (atualizado) aposMudar(atualizado);
+                  }}
+                >
+                  <Hand className="size-3.5" />
+                  <span className="max-sm:hidden">Assumir no lugar</span>
+                </Botao>
+              )}
+              <BotaoProximoPasso chamado={chamado} curto="celular" aoMudar={aposMudar} />
+            </>
+          )
+        }
+      />
 
       <div className="flex flex-1 flex-col lg:flex-row">
         {/* Conteúdo */}
@@ -119,7 +154,7 @@ function Conteudo() {
               {chamado.descricao}
             </p>
 
-            {perfil === "cliente" && (
+            {!ehEquipe && (
               <div className="mt-8 rounded-xl border border-linha bg-elevado/40 p-5">
                 <Etapas status={chamado.status} />
                 <p className="mt-5 flex items-start gap-2 text-[13px] text-texto-2">
@@ -135,14 +170,14 @@ function Conteudo() {
 
         {/* Propriedades */}
         <aside className="border-t border-linha px-4 py-6 sm:px-6 lg:w-72 lg:shrink-0 lg:border-t-0 lg:border-l">
-          <Propriedades chamado={chamado} podeAlterar={podeAlterar} />
+          <Propriedades chamado={chamado} aoMudar={aposMudar} />
         </aside>
       </div>
     </>
   );
 }
 
-function Propriedades({ chamado, podeAlterar }: { chamado: Chamado; podeAlterar: boolean }) {
+function Propriedades({ chamado, aoMudar }: { chamado: ChamadoDetalhe; aoMudar: (c: Chamado) => void }) {
   const agora = useAgora();
   const linha = "grid grid-cols-[6.5rem_1fr] items-center gap-2 text-[13px]";
   return (
@@ -150,14 +185,7 @@ function Propriedades({ chamado, podeAlterar }: { chamado: Chamado; podeAlterar:
       <div className={linha}>
         <dt className="text-suave">Status</dt>
         <dd>
-          {podeAlterar ? (
-            <MenuStatus chamado={chamado} comRotulo alinhar="direita" className="-ml-2" />
-          ) : (
-            <span className="flex h-8 items-center gap-2 text-texto-2">
-              <IconeStatus status={chamado.status} />
-              {STATUS[chamado.status].rotulo}
-            </span>
-          )}
+          <MenuStatus chamado={chamado} comRotulo alinhar="direita" className="-ml-2" aoMudar={aoMudar} />
         </dd>
       </div>
       <div className={linha}>
@@ -165,6 +193,18 @@ function Propriedades({ chamado, podeAlterar }: { chamado: Chamado; podeAlterar:
         <dd className="flex h-8 items-center gap-2 text-texto-2">
           <IconePrioridade prioridade={chamado.prioridade} />
           {PRIORIDADE[chamado.prioridade].rotulo}
+        </dd>
+      </div>
+      <div className={linha}>
+        <dt className="text-suave">Cliente</dt>
+        <dd className="flex h-8 min-w-0 items-center text-texto-2">
+          <Pessoa usuario={chamado.cliente} />
+        </dd>
+      </div>
+      <div className={linha}>
+        <dt className="text-suave">Técnico</dt>
+        <dd className="flex h-8 min-w-0 items-center text-texto-2">
+          <Pessoa usuario={chamado.tecnico} vazio="Ninguém ainda" />
         </dd>
       </div>
       <div className={linha}>
@@ -181,57 +221,44 @@ function Propriedades({ chamado, podeAlterar }: { chamado: Chamado; podeAlterar:
         <dt className="text-suave">Código</dt>
         <dd className="flex h-8 items-center font-mono text-texto-2">{codigo(chamado.id)}</dd>
       </div>
-      {podeAlterar && (
-        <p className="pt-4 text-xs leading-relaxed text-apagado">
-          Clique no status para mudar. Dá para desfazer pelo aviso que aparece embaixo.
-        </p>
-      )}
     </dl>
   );
 }
 
-/** Linha do tempo com o que a API registra: a abertura e o status atual. */
-function Atividade({ chamado }: { chamado: Chamado }) {
+/** Linha do tempo com o histórico gravado no banco: quem mudou o status, de qual para qual e quando. */
+function Atividade({ chamado }: { chamado: ChamadoDetalhe }) {
   const agora = useAgora();
-  const eventos = [
-    {
-      chave: "aberto",
-      icone: <span className="size-2 rounded-full bg-suave" />,
-      texto: (
-        <>
-          Chamado aberto com prioridade{" "}
-          <span className="text-texto">{PRIORIDADE[chamado.prioridade].rotulo.toLowerCase()}</span>
-        </>
-      ),
-      quando: tempoDecorrido(chamado.criado_em, agora),
-    },
-    ...(chamado.status !== "aberto"
-      ? [
-          {
-            chave: "status",
-            icone: <IconeStatus status={chamado.status} className="size-3" />,
-            texto: (
-              <>
-                Status atual: <span className="text-texto">{STATUS[chamado.status].rotulo}</span>
-              </>
-            ),
-            quando: "",
-          },
-        ]
-      : []),
-  ];
-
   return (
     <section className="mt-12 border-t border-linha pt-6">
-      <h2 className="text-xs font-medium text-suave">Atividade</h2>
+      <h2 className="text-xs font-medium text-suave">Histórico</h2>
       <ol className="relative mt-4 space-y-4 before:absolute before:top-2 before:bottom-2 before:left-[7px] before:w-px before:bg-linha">
-        {eventos.map((e) => (
-          <li key={e.chave} className="relative flex items-start gap-3 text-[13px] text-suave">
+        {chamado.historico.map((h) => (
+          <li key={h.id} className="relative flex items-start gap-3 text-[13px] text-suave">
             <span className="relative z-10 mt-[3px] flex size-[15px] shrink-0 items-center justify-center rounded-full bg-painel">
-              {e.icone}
+              {h.status_anterior === null ? (
+                <span className="size-2 rounded-full bg-suave" />
+              ) : (
+                <IconeStatus status={h.status_novo} className="size-3" />
+              )}
             </span>
-            <span className="flex-1">{e.texto}</span>
-            {e.quando && <span className="shrink-0 text-xs text-apagado">{e.quando}</span>}
+            <span className="flex flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <Avatar usuario={h.usuario} tamanho="xs" />
+              <span className="font-medium text-texto-2">{h.usuario.nome}</span>
+              {h.status_anterior === null ? (
+                <>
+                  abriu o chamado com prioridade
+                  <span className="text-texto">{PRIORIDADE[chamado.prioridade].rotulo.toLowerCase()}</span>
+                </>
+              ) : (
+                <>
+                  mudou de <span className="text-texto">{STATUS[h.status_anterior].rotulo}</span> para
+                  <span className="text-texto">{STATUS[h.status_novo].rotulo}</span>
+                </>
+              )}
+            </span>
+            <span className="shrink-0 text-xs text-apagado" title={formatarData(h.criado_em)}>
+              {tempoDecorrido(h.criado_em, agora)}
+            </span>
           </li>
         ))}
       </ol>
@@ -257,4 +284,3 @@ export function DetalheChamadoSkeleton() {
     </div>
   );
 }
-

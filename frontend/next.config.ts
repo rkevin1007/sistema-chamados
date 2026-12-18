@@ -1,11 +1,13 @@
 import type { NextConfig } from "next";
 
-// Endereço da API FastAPI (main.py). Pode ser trocado com a variável API_URL.
-const API_URL = process.env.API_URL ?? "http://127.0.0.1:8000";
-
+// As chamadas do navegador para /api/* passam pelas rotas em src/app/api/,
+// que colocam o token do cookie no pedido e repassam para a API FastAPI
+// (endereço na variável API_URL, lida em tempo de execução).
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Gera uma versão enxuta para rodar no Docker (node server.js).
+  output: "standalone",
   turbopack: {
     rules: {
       "*.css": {
@@ -13,16 +15,6 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
-  },
-  // O navegador chama /api/... e o Next repassa para a API Python.
-  // Assim não é preciso liberar CORS no FastAPI.
-  async rewrites() {
-    return [
-      {
-        source: "/api/:path*",
-        destination: `${API_URL}/:path*`,
-      },
-    ];
   },
 };
 

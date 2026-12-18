@@ -12,14 +12,15 @@ import {
   Search,
   Sun,
   Table2,
-  UserRound,
+  LogOut,
+  Users,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
 import { codigo } from "@/lib/format";
-import { ehMeuChamado, useMeusChamados, usePerfil } from "@/lib/perfil";
+import { useSessao } from "@/lib/sessao";
 import { alternarTema, useTema } from "@/lib/tema";
 import { IconePrioridade, IconeStatus } from "./icones";
 import { Tecla } from "./ui";
@@ -42,8 +43,8 @@ export function Paleta({
   aoNovoChamado: () => void;
 }) {
   const router = useRouter();
-  const perfil = usePerfil();
-  const meus = useMeusChamados();
+  const { usuario, sair } = useSessao();
+  const perfil = usuario?.perfil;
   const { chamados } = useChamados();
   const tema = useTema();
   const [busca, setBusca] = useState("");
@@ -62,6 +63,7 @@ export function Paleta({
   const itens: Item[] = [];
 
   // Número digitado: busca direto na API (GET /chamados/{id}).
+  // Para o cliente, chamado de outra pessoa responde 404, como se não existisse.
   if (numero) {
     itens.push({
       id: "numero",
@@ -71,10 +73,6 @@ export function Paleta({
       executar: async () => {
         try {
           const chamado = await api.buscarChamado(Number(numero));
-          if (perfil === "cliente" && meus && !ehMeuChamado(meus, chamado)) {
-            setAviso(`${codigo(chamado.id)} não é um chamado seu.`);
-            return;
-          }
           ir(`/chamados/${chamado.id}`);
         } catch (e) {
           setAviso(
@@ -94,8 +92,9 @@ export function Paleta({
     { id: "fila", grupo: "Ações", rotulo: "Ir para Fila de atendimento", icone: <ListChecks className="size-4" />, perfis: ["tecnico", "admin"], executar: () => ir("/tecnico") },
     { id: "visao", grupo: "Ações", rotulo: "Ir para Visão geral", icone: <LayoutGrid className="size-4" />, perfis: ["admin"], executar: () => ir("/admin") },
     { id: "todos", grupo: "Ações", rotulo: "Ir para Todos os chamados", icone: <Table2 className="size-4" />, perfis: ["admin"], executar: () => ir("/admin/chamados") },
+    { id: "usuarios", grupo: "Ações", rotulo: "Ir para Usuários", icone: <Users className="size-4" />, perfis: ["admin"], executar: () => ir("/admin/usuarios") },
     { id: "tema", grupo: "Ações", rotulo: tema === "escuro" ? "Mudar para modo claro" : "Mudar para modo escuro", icone: tema === "escuro" ? <Sun className="size-4" /> : <Moon className="size-4" />, perfis: ["cliente", "tecnico", "admin"], executar: () => { alternarTema(); aoFechar(); } },
-    { id: "perfil", grupo: "Ações", rotulo: "Trocar de perfil", icone: <UserRound className="size-4" />, perfis: ["cliente", "tecnico", "admin"], executar: () => ir("/") },
+    { id: "sair", grupo: "Ações", rotulo: "Sair", icone: <LogOut className="size-4" />, perfis: ["cliente", "tecnico", "admin"], executar: () => { aoFechar(); void sair(); } },
   ];
   itens.push(
     ...acoes.filter(
@@ -103,9 +102,8 @@ export function Paleta({
     ),
   );
 
-  // Chamados (o cliente só vê os seus).
+  // Chamados (a API já mandou só os que este usuário pode ver).
   const visiveis = (chamados ?? [])
-    .filter((c) => perfil !== "cliente" || (meus && ehMeuChamado(meus, c)))
     .filter(
       (c) =>
         !termo ||

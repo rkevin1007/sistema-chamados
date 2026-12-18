@@ -74,3 +74,20 @@ export function useAgora(): number | null {
     () => null,
   );
 }
+
+/** Devolve o valor só depois de `atraso` ms sem mudanças (evita uma requisição por tecla). */
+export function useAtrasado<T>(valor: T, atraso = 300): T {
+  const [atrasado, setAtrasado] = useState(valor);
+  useEffect(() => {
+    const timer = setTimeout(() => setAtrasado(valor), atraso);
+    return () => clearTimeout(timer);
+  }, [valor, atraso]);
+  return atrasado;
+}
+
+/** Executa `carregar` ao montar e toda vez que a função mudar (ex.: filtros novos). */
+export function useCarregar(carregar: () => void) {
+  useEffect(() => {
+    carregar();
+  }, [carregar]);
+}

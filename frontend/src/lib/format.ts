@@ -11,16 +11,6 @@ export const STATUS: Record<StatusChamado, { rotulo: string; cor: string; barra:
 
 export const ORDEM_STATUS: StatusChamado[] = ["aberto", "em_andamento", "resolvido"];
 
-/** Próximo passo natural do atendimento e o texto do botão que leva até ele. */
-export const PROXIMO_PASSO: Record<
-  StatusChamado,
-  { status: StatusChamado; acao: string; curta: string }
-> = {
-  aberto: { status: "em_andamento", acao: "Iniciar atendimento", curta: "Iniciar" },
-  em_andamento: { status: "resolvido", acao: "Marcar como resolvido", curta: "Resolver" },
-  resolvido: { status: "aberto", acao: "Reabrir", curta: "Reabrir" },
-};
-
 export const PRIORIDADE: Record<
   Prioridade,
   { rotulo: string; descricao: string; cor: string; barra: string; peso: number }

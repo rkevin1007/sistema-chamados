@@ -10,16 +10,16 @@ import type { Chamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
 import { codigo, STATUS, tempoDecorrido } from "@/lib/format";
 import { useAgora } from "@/lib/hooks";
-import { ehMeuChamado, PERFIS, useMeusChamados } from "@/lib/perfil";
+import { primeiroNome } from "@/lib/perfil";
+import { useUsuario } from "@/lib/sessao";
 
 export function MeusChamados() {
   const { chamados, erro, carregando, recarregar, destaque } = useChamados();
-  const registros = useMeusChamados();
+  const usuario = useUsuario();
   const { abrirNovoChamado } = useAcoes();
 
-  const meus = (chamados ?? [])
-    .filter((c) => registros && ehMeuChamado(registros, c))
-    .sort((a, b) => b.id - a.id);
+  // A API devolve só os chamados deste cliente: o filtro é feito no back-end.
+  const meus = [...(chamados ?? [])].sort((a, b) => b.id - a.id);
   const emAberto = meus.filter((c) => c.status !== "resolvido");
   const resolvidos = meus.filter((c) => c.status === "resolvido");
 
@@ -37,7 +37,7 @@ export function MeusChamados() {
 
       {erro && !chamados ? (
         <ErroApi mensagem={erro.message} aoTentar={recarregar} />
-      ) : carregando || registros === undefined ? (
+      ) : carregando ? (
         <div className="space-y-2 p-6">
           {[1, 2].map((n) => (
             <Skeleton key={n} className="h-16 w-full" />
@@ -47,7 +47,7 @@ export function MeusChamados() {
         <EstadoVazio
           className="my-auto"
           icone={Wifi}
-          titulo={`Tudo funcionando por aí, ${PERFIS.cliente.nome.split(" ")[0]}?`}
+          titulo={`Tudo funcionando por aí${usuario ? `, ${primeiroNome(usuario.nome)}` : ""}?`}
           descricao="Se a sua internet tiver algum problema, abra um chamado. Você acompanha cada etapa do atendimento por aqui."
           acao={botaoNovo}
         />
@@ -119,6 +119,12 @@ function LinhaChamado({ chamado, destacado }: { chamado: Chamado; destacado: boo
           <span className="text-apagado">·</span>
           <IconePrioridade prioridade={chamado.prioridade} className="size-3" />
           <span>aberto {tempoDecorrido(chamado.criado_em, agora)}</span>
+          {chamado.tecnico && (
+            <>
+              <span className="text-apagado">·</span>
+              <span className="truncate max-sm:hidden">com {chamado.tecnico.nome}</span>
+            </>
+          )}
         </p>
       </div>
       <div className="hidden flex-col items-end gap-1.5 sm:flex">
