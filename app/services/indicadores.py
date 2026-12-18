@@ -1,0 +1,74 @@
+"""Indicadores do painel do administrador, calculados com consultas agregadas (GROUP BY)."""
+
+from sqlalchemy import case, func, select
+from sqlalchemy.orm import Session
+
+from app.models import Chamado, HistoricoStatus, Perfil, Prioridade, StatusChamado, Usuario
+from app.schemas.indicadores import DesempenhoTecnico, Indicadores
+
+
+def calcular_indicadores(sessao: Session) -> Indicadores:
+    # Uma consulta só: SELECT prioridade, status, COUNT(*) ... GROUP BY prioridade, status
+    linhas = sessao.execute(
+        select(Chamado.prioridade, Chamado.status, func.count()).group_by(
+            Chamado.prioridade, Chamado.status
+        )
+    ).all()
+
+    matriz = {p: {s: 0 for s in StatusChamado} for p in Prioridade}
+    for prioridade, status, quantidade in linhas:
+        matriz[prioridade][status] = quantidade
+
+    por_status = {s: sum(matriz[p][s] for p in Prioridade) for s in StatusChamado}
+    por_prioridade = {p: sum(matriz[p].values()) for p in Prioridade}
+    total = sum(por_status.values())
+
+    sem_tecnico = sessao.scalar(
+        select(func.count())
+        .select_from(Chamado)
+        .where(Chamado.tecnico_id.is_(None), Chamado.status != StatusChamado.resolvido)
+    )
+
+    # Tempo de resolução: da abertura até o registro de "resolvido" no histórico.
+    resolucoes = sessao.execute(
+        select(Chamado.criado_em, func.max(HistoricoStatus.criado_em))
+        .join(HistoricoStatus, HistoricoStatus.chamado_id == Chamado.id)
+        .where(
+            Chamado.status == StatusChamado.resolvido,
+            HistoricoStatus.status_novo == StatusChamado.resolvido,
+        )
+        .group_by(Chamado.id, Chamado.criado_em)
+    ).all()
+    tempo_medio = None
+    if resolucoes:
+        segundos = sum((fim - inicio).total_seconds() for inicio, fim in resolucoes)
+        tempo_medio = round(segundos / len(resolucoes) / 3600, 1)
+
+    # Carga de cada técnico: SUM(CASE ...) conta por status numa consulta só.
+    tecnicos = sessao.execute(
+        select(
+            Usuario.id,
+            Usuario.nome,
+            func.coalesce(func.sum(case((Chamado.status == StatusChamado.em_andamento, 1), else_=0)), 0),
+            func.coalesce(func.sum(case((Chamado.status == StatusChamado.resolvido, 1), else_=0)), 0),
+        )
+        .outerjoin(Chamado, Chamado.tecnico_id == Usuario.id)
+        .where(Usuario.perfil == Perfil.tecnico, Usuario.ativo.is_(True))
+        .group_by(Usuario.id, Usuario.nome)
+        .order_by(Usuario.nome)
+    ).all()
+
+    return Indicadores(
+        total=total,
+        por_status=por_status,
+        por_prioridade=por_prioridade,
+        matriz=matriz,
+        taxa_resolucao=round(por_status[StatusChamado.resolvido] / total * 100, 1) if total else 0,
+        alta_prioridade_aguardando=matriz[Prioridade.alta][StatusChamado.aberto],
+        sem_tecnico=sem_tecnico or 0,
+        tempo_medio_resolucao_horas=tempo_medio,
+        tecnicos=[
+            DesempenhoTecnico(id=i, nome=n, em_andamento=a, resolvidos=r)
+            for i, n, a, r in tecnicos
+        ],
+    )

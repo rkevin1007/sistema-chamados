@@ -2,6 +2,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.enums import Prioridade, StatusChamado
 from app.schemas.comum import DataHoraUTC
+from app.schemas.usuario import UsuarioResumo
 
 
 class ChamadoCriar(BaseModel):
@@ -22,8 +23,24 @@ class ChamadoResposta(BaseModel):
     descricao: str
     prioridade: Prioridade
     status: StatusChamado
+    cliente: UsuarioResumo
+    tecnico: UsuarioResumo | None
     criado_em: DataHoraUTC
     atualizado_em: DataHoraUTC
+
+
+class HistoricoResposta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    status_anterior: StatusChamado | None
+    status_novo: StatusChamado
+    usuario: UsuarioResumo
+    criado_em: DataHoraUTC
+
+
+class ChamadoDetalhe(ChamadoResposta):
+    historico: list[HistoricoResposta]
 
 
 class AtualizarStatus(BaseModel):

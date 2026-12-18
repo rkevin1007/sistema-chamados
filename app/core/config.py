@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -29,6 +30,12 @@ class Configuracoes(BaseSettings):
 
     # Opcional: uma URL completa substitui as partes acima (usado nos testes e na CI).
     database_url: str | None = None
+
+    # Autenticação (JWT). O segredo assina os tokens: quem tem o segredo
+    # consegue criar tokens válidos, então ele nunca vai para o git.
+    jwt_segredo: str = Field(min_length=32)
+    jwt_algoritmo: str = "HS256"
+    jwt_expira_minutos: int = 8 * 60  # um turno de trabalho
 
     # Origens liberadas no CORS. O front usa o proxy do Next, então isso só
     # importa para quem chamar a API direto do navegador em outro endereço.
