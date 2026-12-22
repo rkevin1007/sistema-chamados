@@ -1,8 +1,5 @@
 """Ponto de entrada da API. Rode com: uvicorn app.main:app --reload"""
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,22 +8,8 @@ from fastapi.responses import JSONResponse
 from app.core.config import configuracoes
 from app.core.erros import ErroDeNegocio
 from app.routers import auth, chamados, indicadores, sistema, usuarios
-from app.services.avisos import Vigia
-
-
-@asynccontextmanager
-async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
-    """Roda ao ligar (antes do yield) e ao desligar a API (depois)."""
-    vigia = Vigia() if configuracoes.smtp_host else None
-    if vigia:
-        vigia.iniciar()
-    yield
-    if vigia:
-        vigia.parar()
-
 
 app = FastAPI(
-    lifespan=ciclo_de_vida,
     title=configuracoes.nome_app,
     version=configuracoes.versao,
     description=(

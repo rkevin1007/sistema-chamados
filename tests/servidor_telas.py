@@ -14,7 +14,6 @@ PORTA = int(os.environ.get("PORTA_API_TELAS", "8010"))
 pasta = Path(tempfile.mkdtemp(prefix="chamados-telas-"))
 # Definidas antes de importar o app, que lê a configuração ao ser carregado.
 os.environ["DATABASE_URL"] = f"sqlite:///{(pasta / 'telas.db').as_posix()}"
-os.environ["SMTP_HOST"] = ""
 os.environ["JWT_SEGREDO"] = "segredo-usado-somente-nos-testes-de-tela"
 sys.path.insert(0, str(RAIZ))
 
@@ -24,17 +23,6 @@ from app.db.base import Base  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.seed import popular  # noqa: E402
-from app.services import emails  # noqa: E402
-
-enviados: list[emails.Email] = []
-emails.enviar = enviados.append
-
-
-@app.get("/teste/emails")
-def ver_emails(para: str):
-    """Os e-mails que seriam enviados a este endereço (só existe nesta API de teste)."""
-    return [e for e in enviados if e.para == para]
-
 
 if __name__ == "__main__":
     Base.metadata.create_all(engine)

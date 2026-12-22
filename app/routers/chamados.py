@@ -1,26 +1,18 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, File, Form, Query, Response, UploadFile, status
+from fastapi import APIRouter, File, Form, Query, Response, UploadFile, status
 
 from app.core.deps import ClienteDep, EquipeDep, SessaoDep, UsuarioDep
-from app.models import Chamado, Prioridade, StatusChamado
+from app.models import Prioridade, StatusChamado
 from app.schemas.chamado import AtualizarStatus, ChamadoCriar, ChamadoDetalhe, ChamadoResposta
 from app.schemas.comum import Pagina
 from app.schemas.mensagem import MarcarLidas, MensagemCriar, MensagemResposta, NaoLidas
 from app.schemas.visita import VisitaConfirmar, VisitaPropor, VisitaRecusar
-from app.services import avisos, emails, visitas
 from app.services import chamados as servico
 from app.services import mensagens as conversa
+from app.services import visitas
 
 router = APIRouter(prefix="/chamados", tags=["Chamados"])
-
-
-def _avisar_cliente(tarefas: BackgroundTasks, chamado: Chamado) -> Chamado:
-    """O e-mail sai depois da resposta: quem clicou não espera por ele."""
-    email = avisos.mudou_o_status(chamado)
-    if email:
-        tarefas.add_task(emails.enviar, email)
-    return chamado
 
 
 @router.post("", response_model=ChamadoDetalhe, status_code=status.HTTP_201_CREATED)
@@ -66,24 +58,17 @@ def buscar_chamado(chamado_id: int, sessao: SessaoDep, usuario: UsuarioDep):
 
 
 @router.post("/{chamado_id}/assumir", response_model=ChamadoDetalhe)
-def assumir_chamado(
-    chamado_id: int, sessao: SessaoDep, usuario: EquipeDep, tarefas: BackgroundTasks
-):
+def assumir_chamado(chamado_id: int, sessao: SessaoDep, usuario: EquipeDep):
     """O técnico vira o responsável. Se o chamado estava aguardando, o atendimento começa."""
-    return _avisar_cliente(tarefas, servico.assumir_chamado(sessao, usuario, chamado_id))
+    return servico.assumir_chamado(sessao, usuario, chamado_id)
 
 
 @router.patch("/{chamado_id}/status", response_model=ChamadoDetalhe)
 def atualizar_status(
-    chamado_id: int,
-    dados: AtualizarStatus,
-    sessao: SessaoDep,
-    usuario: EquipeDep,
-    tarefas: BackgroundTasks,
+    chamado_id: int, dados: AtualizarStatus, sessao: SessaoDep, usuario: EquipeDep
 ):
     """Aguardando → em atendimento → resolvido. Só o admin reabre (resolvido → aguardando)."""
-    chamado = servico.atualizar_status(sessao, usuario, chamado_id, dados.status)
-    return _avisar_cliente(tarefas, chamado)
+    return servico.atualizar_status(sessao, usuario, chamado_id, dados.status)
 
 
 @router.get("/{chamado_id}/mensagens", response_model=list[MensagemResposta])

@@ -36,8 +36,7 @@ Aqui, cada pedido vira um chamado com dono, responsável, prioridade e status. T
 | Reabrir chamado resolvido | | | ✅ |
 | Ver indicadores | | | ✅ |
 | Criar usuários, ativar e desativar | | | ✅ |
-| Trocar a própria senha e recuperar por e-mail | ✅ | ✅ | ✅ |
-| Receber avisos por e-mail dos próprios chamados | ✅ | ✅ | ✅ |
+| Trocar a própria senha | ✅ | ✅ | ✅ |
 | Gerar senha provisória para outra pessoa | | | ✅ |
 
 O status segue sempre o mesmo caminho: **aguardando → em atendimento → resolvido**. Pular uma etapa é recusado pela API.
@@ -70,7 +69,6 @@ Quando os serviços estiverem no ar:
 
 - Site: http://localhost:3000
 - Documentação interativa da API: http://localhost:8000/docs
-- E-mails enviados pelo sistema: http://localhost:8025 (caixa de teste, nada sai para a internet)
 
 O banco já vem com usuários e chamados de exemplo.
 
@@ -79,7 +77,7 @@ O banco já vem com usuários e chamados de exemplo.
 | Parar, mantendo os dados | `docker compose down` |
 | Parar e apagar os dados | `docker compose down -v` |
 | Ver os backups | pasta `backups/` (um por dia, 7 dias guardados) |
-| Usar outras portas | defina `PORTA_FRONT`, `PORTA_API` e `PORTA_EMAIL` antes de subir |
+| Usar outras portas | defina `PORTA_FRONT` e `PORTA_API` antes de subir |
 
 ### Contas de demonstração
 
@@ -137,6 +135,8 @@ O `docker-compose.producao.yml` sobe o sistema sem contas de exemplo, sem os bot
 docker compose -f docker-compose.producao.yml --env-file .env.producao up -d --build
 docker compose -f docker-compose.producao.yml --env-file .env.producao exec api python -m app.criar_admin
 ```
+
+Se o único administrador esquecer a senha, rode o segundo comando de novo com outro email.
 
 **3. HTTPS.** Só o site é publicado, em `127.0.0.1:3000`. Na frente dele vai um servidor com HTTPS. Com o [Caddy](https://caddyserver.com), que cuida do certificado sozinho, basta:
 
@@ -283,9 +283,6 @@ frontend/      site em Next.js (tem README próprio)
 | `POST /auth/login` | Devolve o token JWT | público |
 | `GET /auth/me` | Dados de quem está logado | logado |
 | `POST /auth/senha` | Troca a própria senha | logado |
-| `PATCH /auth/me` | Liga ou desliga os avisos por e-mail | qualquer pessoa logada |
-| `POST /auth/esqueci` | Envia o link de recuperação por e-mail | público |
-| `POST /auth/redefinir` | Cria a nova senha com o link do e-mail | quem tem o link |
 | `POST /chamados` | Abre um chamado | cliente |
 | `GET /chamados` | Lista com filtros, busca, ordenação e paginação | logado |
 | `GET /chamados/{id}` | Detalhe com histórico | logado |
@@ -337,7 +334,7 @@ npm run test:telas      # gera o site e usa um Chrome de verdade para testar as 
 
 Os testes de tela sobem uma API e um site só para eles, com banco temporário. Um cliente, um técnico e um admin usam o sistema em janelas separadas: abrem chamado, conversam, mandam foto, combinam visita e recuperam a senha. Também conferem se tudo cabe na tela do celular.
 
-Os testes da API cobrem login, senhas, permissões de cada perfil, criação e busca de chamados, transições de status, conversa, fotos, visitas, avisos, limites e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
+Os testes da API cobrem login, senhas, permissões de cada perfil, criação e busca de chamados, transições de status, conversa, fotos, visitas, limites e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
 
 ## Decisões técnicas
 
@@ -346,16 +343,14 @@ Os testes da API cobrem login, senhas, permissões de cada perfil, criação e b
 - **Usuário buscado no banco a cada requisição.** Custa uma consulta, mas desativar alguém corta o acesso na hora, sem esperar o token vencer.
 - **404 para chamado de outro cliente.** Responder 403 confirmaria que aquele número existe.
 - **Senhas com Argon2.** É um algoritmo lento de propósito. O login responde igual para email inexistente e senha errada, para não revelar quem tem conta.
-- **Link de recuperação que só vale uma vez, sem tabela.** O token do e-mail leva a versão da sessão do usuário. Ao mudar a senha, a versão aumenta: o link usado, os links antigos e os outros logins param de valer juntos. O token vai depois do `#` no endereço, parte que o navegador não envia a nenhum servidor.
-- **"Esqueci minha senha" responde sempre igual.** Assim ninguém usa a tela para descobrir quem tem conta.
-- **Cinco senhas erradas em 15 minutos bloqueiam as próximas.** Nem a senha certa passa durante o bloqueio, senão ele confirmaria um chute. Vale igual para e-mail sem conta. Quem esqueceu a senha não precisa esperar: o link por e-mail libera a entrada.
+- **Mudar a senha sai de todos os aparelhos.** Cada token leva a versão da sessão do usuário. Ao mudar a senha, a versão aumenta e os logins antigos param de valer, sem precisar de uma tabela de tokens.
+- **Cinco senhas erradas em 15 minutos bloqueiam as próximas.** Nem a senha certa passa durante o bloqueio, senão ele confirmaria um chute. Vale igual para email sem conta. Quem esqueceu a senha não precisa esperar: a senha provisória gerada pelo admin libera a entrada.
 - **Uma mudança por vez em cada chamado.** Se dois técnicos clicam em "Assumir" no mesmo instante, `SELECT ... FOR UPDATE` faz o segundo esperar, ver que já tem responsável e receber o aviso. Os testes disparam os cliques em paralelo no MySQL.
 - **Regras nos `services`, fora dos endpoints.** Os routers só recebem e respondem. As transições de status ficam numa tabela única, fácil de ler e de testar.
 - **Histórico em tabela própria.** Além de mostrar quem fez o quê, é dele que sai o tempo médio de resolução.
 - **Alembic em vez de `create_all`.** Cada mudança no banco vira um arquivo versionado, que pode ser aplicado e desfeito.
 - **Indicadores com `GROUP BY`.** As contagens são feitas pelo MySQL, em poucas consultas, e não trazendo todos os chamados para o Python.
 - **Conversa por consulta periódica, sem WebSocket.** Com a conversa aberta, o site pede só as mensagens novas a cada 4 segundos. É simples e passa pelo mesmo caminho seguro das outras chamadas. Com muita gente conversando ao mesmo tempo, o próximo passo seria WebSocket.
-- **Aviso só para quem não está no site.** Uma mensagem vira e-mail se ficar alguns minutos sem ser lida, e um novo aviso só sai depois que a pessoa abrir a conversa. Dez mensagens seguidas viram um e-mail.
 - **Foto regravada antes de guardar.** A API abre a imagem, reduz e grava outra em JPEG. O que não é imagem não passa, e a localização (GPS) que o celular esconde na foto é descartada. Ela só abre para quem pode ver o chamado.
 - **Foto no banco, e não em uma pasta.** Depois de reduzida ela tem poucas centenas de KB, é gravada na mesma transação da mensagem e entra no mesmo backup. Com muito volume, o próximo passo seria um serviço de arquivos, como o S3.
 - **Backup que confere a si mesmo.** Uma cópia só vale se terminar com a última linha que o `mysqldump` escreve. E em vez de esperar 24 horas, o serviço olha a data da última cópia: funciona mesmo se o computador passar a noite desligado.
@@ -364,6 +359,5 @@ Os testes da API cobrem login, senhas, permissões de cada perfil, criação e b
 ## Limitações e próximos passos
 
 - Sair apaga o cookie, mas o token em si vale até vencer (8 horas) ou até a senha mudar. Uma lista de tokens revogados resolveria.
-- O limite de tentativas é por e-mail. Contra quem testa uma senha comum em milhares de contas, o lugar certo é o servidor na frente do site (Nginx, Cloudflare), que enxerga o IP.
-- Os avisos saem só por e-mail. Pelo WhatsApp seria preciso uma conta comercial aprovada e paga na Meta.
-- Quem confere as mensagens não lidas é uma thread da própria API. Com mais de uma cópia da API no ar, essa parte precisaria ir para um serviço separado, para não avisar em dobro.
+- O sistema não envia mensagens para fora do site: avisos aparecem com ele aberto, e quem esquece a senha pede uma provisória ao administrador.
+- O limite de tentativas é por email. Contra quem testa uma senha comum em milhares de contas, o lugar certo é o servidor na frente do site (Nginx, Cloudflare), que enxerga o IP.

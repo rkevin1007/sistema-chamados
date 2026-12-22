@@ -143,19 +143,17 @@ Nos dados vão o id do usuário (`sub`), o perfil, quando foi criado (`iat`) e q
 
 **Os dados não são secretos.** Qualquer um que tenha o token consegue ler. O que protege é a **assinatura**, feita com o `JWT_SEGREDO`, que só a API conhece. Se alguém trocar "cliente" por "admin", a assinatura deixa de bater e a API recusa. Por isso o segredo nunca vai para o git.
 
-### Recuperar a senha
+### Trocar e recuperar a senha
 
-*Arquivos: `app/services/senhas.py` e `app/services/emails.py`*
+*Arquivo: `app/services/senhas.py`*
 
-Ninguém consegue "descobrir" a senha esquecida, porque só o hash está guardado. O caminho é provar que o e-mail é seu e criar outra:
+Ninguém consegue "descobrir" a senha esquecida, porque só o hash está guardado. O caminho é criar outra:
 
-1. A pessoa informa o e-mail. A resposta é a mesma com ou sem conta, para não revelar quem está cadastrado.
-2. A API assina um JWT que vale 30 minutos e envia o link por e-mail, **depois** de responder (`BackgroundTasks`).
-3. Com o link, a pessoa cria a nova senha.
+1. A pessoa pede ajuda, e o admin clica na chave ao lado do nome dela, na tela Usuários.
+2. A API sorteia uma **senha provisória**, mostrada uma única vez.
+3. Ao entrar com ela, a pessoa só consegue fazer uma coisa: criar a própria senha. Assim nem o admin fica sabendo a definitiva.
 
-**Como o link vale só uma vez?** Cada usuário tem um número, `versao_sessao`, e todo token guarda o número de quando foi criado. Mudar a senha soma 1, e tudo o que tinha o número antigo é recusado: o link, os outros links e os logins em outros aparelhos.
-
-No Docker, os e-mails vão para uma caixa de teste em `http://localhost:8025`.
+**Como a troca derruba os outros aparelhos?** Cada usuário tem um número, `versao_sessao`, e todo token guarda o número de quando foi criado. Mudar a senha soma 1, e os tokens com o número antigo são recusados.
 
 ### Cookie httpOnly
 
@@ -297,7 +295,6 @@ No computador os testes usam SQLite na memória, que é rápido. Na CI usam MySQ
 | Buscar mensagens novas a cada 4 s | WebSocket | Muito mais simples, e 4 segundos bastam para um atendimento. O pedido leva o id da última mensagem que já está na tela, então a resposta é pequena |
 | Marcador de leitura por pessoa | Campo "lida" na mensagem | Cada um lê no seu tempo, e o chamado pode trocar de técnico |
 | Tabela de histórico | Só o status atual | Responde quem, quando e quanto tempo levou |
-| E-mail só da mensagem não lida | Um e-mail por mensagem | Quem está conversando no site não precisa de aviso, e dez mensagens seguidas virariam dez e-mails |
 | Foto guardada no banco | Pasta no servidor ou S3 | Já reduzida, é pequena. Grava junto com a mensagem e entra no mesmo backup |
 | `SELECT ... FOR UPDATE` ao mudar um chamado | Só conferir se já tem técnico | Entre conferir e gravar cabe outra pessoa. A trava faz a segunda esperar a primeira terminar |
 | Contar tentativas no banco | Contar na memória da API | Reiniciar a API não zera a contagem, e funciona com mais de uma cópia no ar |

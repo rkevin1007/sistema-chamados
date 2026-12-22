@@ -9,7 +9,6 @@ import os
 
 os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL", "sqlite://")
 os.environ.setdefault("JWT_SEGREDO", "segredo-usado-somente-nos-testes-automatizados")
-os.environ["SMTP_HOST"] = ""  # nenhum teste envia e-mail de verdade
 
 from collections.abc import Callable, Iterator
 
@@ -24,7 +23,6 @@ from app.db.base import Base
 from app.db.session import criar_engine, obter_sessao
 from app.main import app
 from app.models import Perfil, Usuario
-from app.services.emails import Email
 from app.services.usuarios import criar_usuario
 
 URL_TESTE = os.environ["DATABASE_URL"]
@@ -74,14 +72,6 @@ def client() -> Iterator[TestClient]:
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
-
-
-@pytest.fixture
-def caixa_de_saida(monkeypatch) -> list[Email]:
-    """Os e-mails que seriam enviados."""
-    enviados: list[Email] = []
-    monkeypatch.setattr("app.services.emails.enviar", enviados.append)
-    return enviados
 
 
 def cabecalho(usuario: Usuario) -> dict[str, str]:

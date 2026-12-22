@@ -35,14 +35,7 @@ services:
       DB_USUARIO: chamados_app
       DB_SENHA: ${DB_SENHA:?preencha DB_SENHA no .env.producao}
       JWT_SEGREDO: ${JWT_SEGREDO:?preencha JWT_SEGREDO no .env.producao}
-      SITE_URL: ${SITE_URL:?preencha SITE_URL no .env.producao}
       CORS_ORIGENS: "[]"
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORTA: ${SMTP_PORTA:-587}
-      SMTP_USUARIO: ${SMTP_USUARIO:-}
-      SMTP_SENHA: ${SMTP_SENHA:-}
-      SMTP_SEGURANCA: ${SMTP_SEGURANCA:-starttls}
-      EMAIL_REMETENTE: ${EMAIL_REMETENTE:-nao-responda@localhost}
     depends_on:
       db:
         condition: service_healthy

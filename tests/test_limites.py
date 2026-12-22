@@ -46,15 +46,12 @@ def test_acertar_zera_a_contagem(entrar):
         assert entrar().status_code == 200
 
 
-def test_redefinir_a_senha_libera_o_login(client, cliente, entrar, caixa_de_saida):
+def test_senha_provisoria_libera_o_login(client, admin, cliente, entrar):
     for _ in range(6):
         entrar("errada123")
-    client.post("/auth/esqueci", json={"email": cliente[0].email})
-    token = caixa_de_saida[0].botao[1].split("#")[1]
-    nova = {"token": token, "nova_senha": "outrasenha1"}
-    assert client.post("/auth/redefinir", json=nova).status_code == 204
+    resposta = client.post(f"/usuarios/{cliente[0].id}/senha", headers=admin[1])
 
-    assert entrar("outrasenha1").status_code == 200
+    assert entrar(resposta.json()["senha"]).status_code == 200
 
 
 def test_trocar_senha_tambem_tem_limite(client, cliente):
@@ -64,15 +61,6 @@ def test_trocar_senha_tambem_tem_limite(client, cliente):
         client.post("/auth/senha", headers=cliente[1], json=dados).status_code for _ in range(6)
     ]
     assert codigos == [422] * 5 + [429]
-
-
-def test_pedidos_de_link_tem_limite(client, cliente, caixa_de_saida):
-    for email in (cliente[0].email, "ninguem@teste.com"):
-        codigos = [
-            client.post("/auth/esqueci", json={"email": email}).status_code for _ in range(4)
-        ]
-        assert codigos == [202] * 3 + [429]
-    assert len(caixa_de_saida) == 3
 
 
 def test_tabela_nao_guarda_o_email(entrar, sessao):

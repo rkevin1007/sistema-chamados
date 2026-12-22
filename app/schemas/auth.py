@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 
 from app.schemas.usuario import Senha, UsuarioResposta
 
@@ -15,18 +15,5 @@ class TrocarSenha(BaseModel):
     nova_senha: str = Senha
 
 
-class PedirLink(BaseModel):
-    email: EmailStr
-
-
-class RedefinirSenha(BaseModel):
-    token: str = Field(max_length=1000)
-    nova_senha: str = Senha
-
-
 class SenhaProvisoria(BaseModel):
     senha: str
-
-
-class Aviso(BaseModel):
-    detail: str

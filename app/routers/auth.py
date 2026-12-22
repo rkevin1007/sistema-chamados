@@ -1,15 +1,15 @@
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, status
+from fastapi import APIRouter, Depends, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.core.config import configuracoes
-from app.core.deps import LogadoDep, SessaoDep, UsuarioDep
+from app.core.deps import LogadoDep, SessaoDep
 from app.core.seguranca import criar_token
 from app.models import Perfil, Usuario
-from app.schemas.auth import Aviso, PedirLink, RedefinirSenha, Token, TrocarSenha
-from app.schemas.usuario import MinhasPreferencias, RegistrarCliente, UsuarioResposta
-from app.services import emails, senhas
+from app.schemas.auth import Token, TrocarSenha
+from app.schemas.usuario import RegistrarCliente, UsuarioResposta
+from app.services import senhas
 from app.services import usuarios as servico
 
 router = APIRouter(prefix="/auth", tags=["Autenticação"])
@@ -40,30 +40,7 @@ def eu(usuario: LogadoDep):
     return usuario
 
 
-@router.patch("/me", response_model=UsuarioResposta)
-def mudar_preferencias(dados: MinhasPreferencias, sessao: SessaoDep, usuario: UsuarioDep):
-    """Liga ou desliga os avisos por e-mail."""
-    usuario.avisos_email = dados.avisos_email
-    sessao.commit()
-    return usuario
-
-
 @router.post("/senha", response_model=Token)
 def trocar_senha(dados: TrocarSenha, sessao: SessaoDep, usuario: LogadoDep):
     """Troca a própria senha. Sai de todos os aparelhos e devolve um token novo para este."""
     return _abrir_sessao(senhas.trocar(sessao, usuario, dados.senha_atual, dados.nova_senha))
-
-
-@router.post("/esqueci", response_model=Aviso, status_code=status.HTTP_202_ACCEPTED)
-def esqueci_a_senha(dados: PedirLink, sessao: SessaoDep, tarefas: BackgroundTasks):
-    """Envia um link por e-mail. A resposta é a mesma quando não existe conta com o endereço."""
-    email = senhas.pedir_link(sessao, dados.email)
-    if email:
-        tarefas.add_task(emails.enviar, email)
-    return Aviso(detail="Se houver uma conta com este e-mail, enviamos um link para ele")
-
-
-@router.post("/redefinir", status_code=status.HTTP_204_NO_CONTENT)
-def redefinir_senha(dados: RedefinirSenha, sessao: SessaoDep):
-    """Cria a nova senha com o token que chegou por e-mail."""
-    senhas.redefinir(sessao, dados.token, dados.nova_senha)

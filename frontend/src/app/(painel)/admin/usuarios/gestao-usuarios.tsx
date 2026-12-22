@@ -253,7 +253,7 @@ function CartaoUsuario({
   );
 }
 
-/** Para quem não consegue entrar nem recuperar por e-mail: o admin passa uma senha provisória. */
+/** Para quem esqueceu a senha: o admin passa uma provisória. */
 function SenhaProvisoria({ usuario, aoFechar }: { usuario: Usuario; aoFechar: () => void }) {
   const [senha, setSenha] = useState<string | null>(null);
   const [copiada, setCopiada] = useState(false);

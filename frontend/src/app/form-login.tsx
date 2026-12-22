@@ -74,11 +74,6 @@ export function FormLogin() {
           onChange={(e) => setSenha(e.target.value)}
         />
 
-        <p className="-mt-2 text-right">
-          <Link href="/esqueci-senha" className="font-semibold text-ligacao underline underline-offset-4">
-            Esqueci minha senha
-          </Link>
-        </p>
 
         {erro && <ErroFormulario>{erro}</ErroFormulario>}
 
@@ -87,7 +82,8 @@ export function FormLogin() {
         </Botao>
       </form>
 
-      <p className="mt-5 text-suave">
+      <p className="mt-5 text-suave">Esqueceu a senha? Peça uma nova ao administrador.</p>
+      <p className="mt-1.5 text-suave">
         Ainda não tem conta?{" "}
         <Link href="/cadastro" className="font-semibold text-ligacao underline underline-offset-4">
           Criar conta de cliente

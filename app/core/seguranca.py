@@ -29,25 +29,16 @@ def verificar_senha(senha: str, hash_salvo: str) -> bool:
 HASH_FALSO = gerar_hash_senha("senha-que-nao-existe")
 
 
-# Marca os tokens do link de recuperação: um token de login não serve para trocar a senha
-# por ali, e o link do e-mail não serve para entrar no sistema.
-PUBLICO_SENHA = "redefinir-senha"
-
-
-def _assinar(dados: dict, minutos: int) -> str:
-    agora = datetime.now(UTC)
-    dados = {**dados, "iat": agora, "exp": agora + timedelta(minutes=minutos)}
-    return jwt.encode(dados, configuracoes.jwt_segredo, algorithm=configuracoes.jwt_algoritmo)
-
-
 def criar_token(usuario: "Usuario") -> str:
-    dados = {"sub": str(usuario.id), "perfil": usuario.perfil, "v": usuario.versao_sessao}
-    return _assinar(dados, configuracoes.jwt_expira_minutos)
-
-
-def criar_token_senha(usuario: "Usuario") -> str:
-    dados = {"sub": str(usuario.id), "aud": PUBLICO_SENHA, "v": usuario.versao_sessao}
-    return _assinar(dados, configuracoes.senha_link_minutos)
+    agora = datetime.now(UTC)
+    dados = {
+        "sub": str(usuario.id),
+        "perfil": usuario.perfil,
+        "v": usuario.versao_sessao,
+        "iat": agora,
+        "exp": agora + timedelta(minutes=configuracoes.jwt_expira_minutos),
+    }
+    return jwt.encode(dados, configuracoes.jwt_segredo, algorithm=configuracoes.jwt_algoritmo)
 
 
 def ler_token(token: str) -> dict:
@@ -57,14 +48,4 @@ def ler_token(token: str) -> dict:
         configuracoes.jwt_segredo,
         algorithms=[configuracoes.jwt_algoritmo],
         options={"require": ["sub", "exp"]},
-    )
-
-
-def ler_token_senha(token: str) -> dict:
-    return jwt.decode(
-        token,
-        configuracoes.jwt_segredo,
-        algorithms=[configuracoes.jwt_algoritmo],
-        audience=PUBLICO_SENHA,
-        options={"require": ["sub", "exp", "aud"]},
     )

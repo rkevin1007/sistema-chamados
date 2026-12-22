@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, Integer, String, false, true
+from sqlalchemy import Boolean, DateTime, Enum, Integer, String, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -21,6 +21,4 @@ class Usuario(Base):
     versao_sessao: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     # Recebeu uma senha provisória do admin e ainda precisa criar a própria.
     trocar_senha: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Avisos por e-mail sobre os próprios chamados (a recuperação de senha chega sempre).
-    avisos_email: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora_utc)

@@ -37,5 +37,3 @@ class LeituraConversa(Base):
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), primary_key=True)
     # Só um marcador (sem chave estrangeira): serve para comparar com o id das mensagens.
     ultima_lida_id: Mapped[int]
-    # Última mensagem que já virou aviso por e-mail. Só avisa de novo depois que a pessoa ler.
-    avisada_id: Mapped[int] = mapped_column(default=0, server_default="0")
