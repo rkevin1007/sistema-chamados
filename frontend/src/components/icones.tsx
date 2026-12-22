@@ -1,6 +1,16 @@
 import clsx from "clsx";
-import type { Prioridade, StatusChamado } from "@/lib/api";
+import { CalendarClock, Gauge, MessageCircleQuestion, SlidersHorizontal, WifiOff, type LucideIcon } from "lucide-react";
+import type { Categoria, Prioridade, StatusChamado } from "@/lib/api";
 import { PRIORIDADE, STATUS } from "@/lib/format";
+
+/** Desenho de cada motivo: o mesmo que o cliente vê ao abrir o chamado. */
+export const ICONE_CATEGORIA: Record<Categoria, LucideIcon> = {
+  sem_internet: WifiOff,
+  internet_lenta: Gauge,
+  configuracao: SlidersHorizontal,
+  visita: CalendarClock,
+  outro: MessageCircleQuestion,
+};
 
 /** Ícone de status: círculo vazio (aguardando), meio cheio (em atendimento), cheio com check (resolvido). */
 export function IconeStatus({

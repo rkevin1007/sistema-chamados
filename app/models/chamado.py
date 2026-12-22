@@ -39,6 +39,8 @@ class Chamado(Base):
 
     # Não é coluna: o service preenche com as mensagens que quem está logado ainda não leu.
     nao_lidas = 0
+    # Também não é coluna: a mensagem mais recente da conversa (ou None).
+    ultima_mensagem = None
 
 
 class HistoricoStatus(Base):

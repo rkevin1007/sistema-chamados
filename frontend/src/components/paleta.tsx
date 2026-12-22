@@ -2,10 +2,12 @@
 
 import clsx from "clsx";
 import {
+  CircleCheckBig,
   Hash,
+  Hourglass,
   Inbox,
   LayoutDashboard,
-  ListChecks,
+  MessagesSquare,
   Moon,
   Plus,
   Search,
@@ -18,6 +20,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
+import { ETAPAS } from "@/lib/etapas";
 import { codigo, STATUS } from "@/lib/format";
 import { useSessao } from "@/lib/sessao";
 import { alternarTema, useTema } from "@/lib/tema";
@@ -83,7 +86,10 @@ export function Paleta({ aoFechar }: { aoFechar: () => void }) {
   const acoes: (Item & { perfis: string[] })[] = [
     { id: "novo", grupo: "Ações", rotulo: "Abrir novo chamado", icone: <Plus className="size-4" />, detalhe: "N", perfis: ["cliente"], executar: () => ir("/cliente/novo") },
     { id: "meus", grupo: "Ações", rotulo: "Ir para Meus chamados", icone: <Inbox className="size-4" />, perfis: ["cliente"], executar: () => ir("/cliente") },
-    { id: "fila", grupo: "Ações", rotulo: "Ir para Fila de atendimento", icone: <ListChecks className="size-4" />, perfis: ["tecnico", "admin"], executar: () => ir("/tecnico") },
+    { id: "aguardando", grupo: "Ações", rotulo: "Ir para Aguardando", icone: <Hourglass className="size-4" />, perfis: ["tecnico", "admin"], executar: () => ir(ETAPAS.aguardando.href) },
+    { id: "atendimentos", grupo: "Ações", rotulo: "Ir para Meus atendimentos", icone: <MessagesSquare className="size-4" />, perfis: ["tecnico", "admin"], executar: () => ir(ETAPAS.meus.href) },
+    { id: "equipe", grupo: "Ações", rotulo: "Ir para Com a equipe", icone: <Users className="size-4" />, perfis: ["tecnico", "admin"], executar: () => ir(ETAPAS.equipe.href) },
+    { id: "resolvidos", grupo: "Ações", rotulo: "Ir para Resolvidos", icone: <CircleCheckBig className="size-4" />, perfis: ["tecnico"], executar: () => ir(ETAPAS.resolvidos.href) },
     { id: "visao", grupo: "Ações", rotulo: "Ir para Visão geral", icone: <LayoutDashboard className="size-4" />, perfis: ["admin"], executar: () => ir("/admin") },
     { id: "todos", grupo: "Ações", rotulo: "Ir para Todos os chamados", icone: <Table2 className="size-4" />, perfis: ["admin"], executar: () => ir("/admin/chamados") },
     { id: "usuarios", grupo: "Ações", rotulo: "Ir para Usuários", icone: <Users className="size-4" />, perfis: ["admin"], executar: () => ir("/admin/usuarios") },

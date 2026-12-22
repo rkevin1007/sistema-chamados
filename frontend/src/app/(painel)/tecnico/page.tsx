@@ -1,17 +1,13 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { ExigePerfil } from "@/components/exige-perfil";
-import { FilaAtendimento } from "./fila-atendimento";
+import { Aguardando } from "./aguardando";
 
-export const metadata: Metadata = { title: "Fila de atendimento" };
+export const metadata: Metadata = { title: "Aguardando" };
 
-export default function PaginaTecnico() {
-  // A fila lê a aba e o chamado do endereço (useSearchParams), por isso o Suspense.
+export default function PaginaAguardando() {
   return (
     <ExigePerfil permitidos={["tecnico", "admin"]}>
-      <Suspense>
-        <FilaAtendimento />
-      </Suspense>
+      <Aguardando />
     </ExigePerfil>
   );
 }

@@ -18,21 +18,16 @@ import { Trajeto } from "./trajeto";
 import { Botao, EstadoVazio, ErroApi, Skeleton } from "./ui";
 
 /**
- * O chamado completo: situação, próximo passo, relato e histórico.
- * Aparece ao lado da fila (técnico e admin) e na página /chamados/12.
+ * O chamado completo, na página /chamados/12. No computador, a conversa fica à esquerda e a
+ * situação com o próximo passo, à direita. No celular, tudo em uma coluna, na mesma ordem do código.
  * Use com key={id}, para começar do zero ao trocar de chamado.
  */
 export function FichaChamado({
   id,
-  comoPagina = false,
   acaoNaoEncontrado,
-  aoMudar,
 }: {
   id: number;
-  /** Na página própria o título é o h1. Ao lado da fila, é um h2. */
-  comoPagina?: boolean;
   acaoNaoEncontrado?: React.ReactNode;
-  aoMudar?: (c: Chamado) => void;
 }) {
   const usuario = useUsuario();
   const agora = useAgora();
@@ -62,9 +57,8 @@ export function FichaChamado({
       atualizarNaLista(atualizado);
       setAcabouDeAssumir(atualizado.status === "em_andamento" && atualizado.tecnico?.id === usuario?.id);
       void carregar();
-      aoMudar?.(atualizado);
     },
-    [atualizarNaLista, carregar, aoMudar, usuario?.id],
+    [atualizarNaLista, carregar, usuario?.id],
   );
 
   // Enquanto o detalhe não chega, mostra o que a lista já sabe (sem piscar a tela).
@@ -87,7 +81,6 @@ export function FichaChamado({
   if (erro && !chamado) return <ErroApi mensagem={erro.message} aoTentar={carregar} />;
   if (!chamado) return <FichaSkeleton />;
 
-  const Titulo = comoPagina ? "h1" : "h2";
   const ehCliente = usuario?.perfil === "cliente";
   const estado = situacao(chamado, usuario);
   const atendendo = chamado.status === "em_andamento";
@@ -105,33 +98,27 @@ export function FichaChamado({
   }
 
   return (
-    <article className="space-y-8">
+    <article>
       <header>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-nota text-suave">
           <EtiquetaPrioridade prioridade={chamado.prioridade} />
           <span className="font-semibold text-texto-2">{codigo(chamado.id)}</span>
           <span>aberto {tempoDecorrido(chamado.criado_em, agora)}</span>
         </div>
-        <Titulo className="mt-2.5 text-titulo font-bold tracking-tight wrap-anywhere">{chamado.titulo}</Titulo>
+        <h1 className="mt-2 text-titulo font-bold tracking-tight wrap-anywhere">{chamado.titulo}</h1>
       </header>
 
-      {/* Situação e o que fazer agora */}
-      <section aria-label="Situação" className="rounded-2xl bg-fundo p-5 sm:p-6">
-        {!atendendo && <Trajeto status={chamado.status} notas={notas} />}
-        <div className={clsx("flex flex-wrap items-center gap-x-6 gap-y-4", !atendendo && "mt-6")}>
-          <div className={clsx("min-w-0 flex-1", atendendo ? "basis-72" : "basis-64")}>
-            {/* Durante o atendimento quem conta a situação é a conversa: aqui fica só o essencial. */}
-            {atendendo ? (
-              <Trajeto status={chamado.status} />
-            ) : (
-              <>
-                <p className="text-sub font-bold">{estado.titulo}</p>
-                <p className="mt-0.5 text-texto-2">{estado.detalhe}</p>
-              </>
-            )}
+      <div className="mt-6 grid gap-x-6 gap-y-7 lg:grid-cols-[minmax(0,1fr)_17.5rem] xl:gap-x-8 xl:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
+        {/* Situação e o que fazer agora */}
+        <section aria-label="Situação" className="rounded-2xl bg-fundo p-5 lg:col-start-2">
+          <Trajeto status={chamado.status} notas={atendendo ? undefined : notas} />
+          {/* No celular, durante o atendimento, quem conta a situação é a conversa logo abaixo. */}
+          <div className={clsx("mt-5", atendendo && "max-lg:hidden")}>
+            <p className="text-sub font-bold">{estado.titulo}</p>
+            <p className="mt-0.5 text-texto-2">{estado.detalhe}</p>
           </div>
           {!ehCliente && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="mt-5 flex flex-wrap gap-2 empty:hidden *:grow">
               <BotaoProximoPasso chamado={chamado} aoMudar={aposMudar} />
               {podeRedistribuir(chamado, usuario) && (
                 <Botao
@@ -148,54 +135,56 @@ export function FichaChamado({
               )}
             </div>
           )}
-        </div>
-      </section>
-
-      {/* Com o atendimento iniciado, o relato vira a primeira mensagem da conversa. */}
-      {temConversa && (
-        <Conversa
-          chamado={chamado}
-          abrirPronta={acabouDeAssumir}
-          aoFechar={() => {
-            void carregar();
-            void recarregar();
-          }}
-        />
-      )}
-      {!temConversa && (
-        <section>
-          <h3 className="font-bold">{ehCliente ? "O que você relatou" : "O que o cliente relatou"}</h3>
-          <p className="mt-2 max-w-[68ch] text-[1rem] leading-relaxed whitespace-pre-wrap text-texto-2 wrap-anywhere">
-            {chamado.descricao}
-          </p>
         </section>
-      )}
 
-      <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-        <div className="min-w-0 sm:col-span-2">
-          <dt className="text-nota text-suave">Motivo</dt>
-          <dd className="mt-1">
-            <span className="font-semibold">{categoria.rotulo}</span>
-            {!ehCliente && chamado.status !== "resolvido" && (
-              <span className="block text-texto-2">{categoria.dica}</span>
-            )}
-          </dd>
+        {/* Com o atendimento iniciado, o relato vira a primeira mensagem da conversa. */}
+        <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          {temConversa ? (
+            <Conversa
+              chamado={chamado}
+              abrirPronta={acabouDeAssumir}
+              aoFechar={() => {
+                void carregar();
+                void recarregar();
+              }}
+            />
+          ) : (
+            <section className="rounded-2xl border border-linha p-5 sm:p-6">
+              <h2 className="font-bold">{ehCliente ? "O que você relatou" : "O que o cliente relatou"}</h2>
+              <p className="mt-2 max-w-[68ch] text-[1rem] leading-relaxed whitespace-pre-wrap text-texto-2 wrap-anywhere">
+                {chamado.descricao}
+              </p>
+            </section>
+          )}
         </div>
-        <div className="min-w-0">
-          <dt className="text-nota text-suave">Cliente</dt>
-          <dd className="mt-1.5 font-semibold">
-            <Pessoa usuario={chamado.cliente} className="max-w-full" />
-          </dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="text-nota text-suave">Técnico responsável</dt>
-          <dd className="mt-1.5 font-semibold">
-            <Pessoa usuario={chamado.tecnico} vazio="Ninguém ainda" className="max-w-full" />
-          </dd>
-        </div>
-      </dl>
 
-      <Historico historico={historico} />
+        <div className="space-y-6 lg:col-start-2">
+          <dl className="space-y-5">
+            <div>
+              <dt className="text-nota text-suave">Motivo</dt>
+              <dd className="mt-1">
+                <span className="font-semibold">{categoria.rotulo}</span>
+                {!ehCliente && chamado.status !== "resolvido" && (
+                  <span className="block text-texto-2">{categoria.dica}</span>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-nota text-suave">Cliente</dt>
+              <dd className="mt-1.5 font-semibold">
+                <Pessoa usuario={chamado.cliente} className="max-w-full" />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-nota text-suave">Técnico responsável</dt>
+              <dd className="mt-1.5 font-semibold">
+                <Pessoa usuario={chamado.tecnico} vazio="Ninguém ainda" className="max-w-full" />
+              </dd>
+            </div>
+          </dl>
+          <Historico historico={historico} />
+        </div>
+      </div>
     </article>
   );
 }
@@ -210,13 +199,13 @@ const MUDANCA: Record<StatusChamado, string> = {
 function Historico({ historico }: { historico: ChamadoDetalhe["historico"] | null }) {
   return (
     <section className="border-t border-linha pt-6">
-      <h3 className="font-bold">Histórico</h3>
+      <h2 className="font-bold">Histórico</h2>
       {historico === null ? (
         <Skeleton className="mt-3 h-5 w-64" />
       ) : (
         <ol className="mt-3 space-y-2.5">
           {historico.map((h) => (
-            <li key={h.id} className="flex flex-wrap gap-x-4 sm:flex-nowrap">
+            <li key={h.id} className="flex flex-wrap gap-x-4 sm:flex-nowrap lg:flex-wrap">
               <time dateTime={h.criado_em} className="w-32 shrink-0 text-suave tabular-nums">
                 {formatarData(h.criado_em)}
               </time>

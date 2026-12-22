@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.comum import DataHoraUTC
 from app.schemas.usuario import UsuarioResumo
@@ -19,6 +19,15 @@ class MensagemResposta(BaseModel):
     texto: str
     autor: UsuarioResumo
     criado_em: DataHoraUTC
+
+
+class UltimaMensagem(MensagemResposta):
+    """A mensagem mais recente, encurtada: na lista ela é só uma prévia."""
+
+    @field_validator("texto")
+    @classmethod
+    def encurtar(cls, texto: str) -> str:
+        return texto[:200]
 
 
 class MarcarLidas(BaseModel):

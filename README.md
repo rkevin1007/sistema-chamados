@@ -17,7 +17,7 @@ Aqui, cada pedido vira um chamado com dono, responsável, prioridade e status. T
 <!-- TODO: colocar as imagens em docs/imagens/ e trocar cada linha por ![descrição](docs/imagens/arquivo.png) -->
 
 - 📷 *Captura pendente: tela de login (`docs/imagens/login.png`)*
-- 📷 *Captura pendente: fila do técnico (`docs/imagens/fila.png`)*
+- 📷 *Captura pendente: chamados aguardando, na visão do técnico (`docs/imagens/aguardando.png`)*
 - 📷 *Captura pendente: detalhe do chamado com histórico (`docs/imagens/detalhe.png`)*
 - 📷 *Captura pendente: painel do administrador (`docs/imagens/painel.png`)*
 
@@ -38,6 +38,8 @@ Aqui, cada pedido vira um chamado com dono, responsável, prioridade e status. T
 O status segue sempre o mesmo caminho: **aguardando → em atendimento → resolvido**. Pular uma etapa é recusado pela API.
 
 Quando o técnico assume, abre uma conversa entre ele e o cliente dentro do próprio chamado. Muita coisa, como configurar o Wi-Fi, se resolve ali. O motivo escolhido pelo cliente ao abrir o chamado indica ao técnico por onde começar.
+
+O técnico tem uma tela para cada etapa: **Aguardando** (por prioridade), **Meus atendimentos** (separados entre "sua vez de responder" e "esperando o cliente"), **Com a equipe** e **Resolvidos**.
 
 O site também tem busca rápida (`Ctrl K`), filtros, exportação para CSV, tema claro e escuro e versão para celular.
 
@@ -233,7 +235,7 @@ Os erros seguem sempre o formato `{"detail": "mensagem"}`:
 ## Testes
 
 ```powershell
-pytest                  # 73 testes da API, em um banco SQLite na memória
+pytest                  # 74 testes da API, em um banco SQLite na memória
 ruff check .            # qualidade do código
 ruff format --check .   # formatação
 ```

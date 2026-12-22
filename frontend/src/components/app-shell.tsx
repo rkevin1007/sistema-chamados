@@ -2,15 +2,19 @@
 
 import clsx from "clsx";
 import {
+  CircleCheckBig,
   CircleUserRound,
+  Hourglass,
   Inbox,
   LayoutDashboard,
-  ListChecks,
   LogOut,
+  Menu,
   MessageCircle,
+  MessagesSquare,
   Plus,
   Search,
   Table2,
+  UserCog,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -19,6 +23,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, Suspense, useCallback, useContext, useEffect, useState } from "react";
 import type { Usuario } from "@/lib/api";
 import { ChamadosProvider, useChamados } from "@/lib/chamados";
+import { ETAPAS, etapaDe } from "@/lib/etapas";
 import { useAtalho, useStatusApi } from "@/lib/hooks";
 import { PERFIS } from "@/lib/perfil";
 import { SessaoProvider, useSessao, useUsuario } from "@/lib/sessao";
@@ -108,8 +113,17 @@ function Estrutura({ children }: { children: React.ReactNode }) {
           <ComRota>{(ativo) => <LinksCelular ativo={ativo} />}</ComRota>
         </Suspense>
         <button type="button" onClick={() => setContaAberta(true)} className={classeCelular(false)}>
-          <CircleUserRound className="size-5.5" aria-hidden />
-          Conta
+          {perfil === "admin" ? (
+            <>
+              <Menu className="size-5.5" aria-hidden />
+              Mais
+            </>
+          ) : (
+            <>
+              <CircleUserRound className="size-5.5" aria-hidden />
+              Conta
+            </>
+          )}
         </button>
       </nav>
 
@@ -131,22 +145,19 @@ type ItemMenu = {
   sentido?: string;
   /** Mensagens de conversa ainda não lidas. */
   novas?: number;
+  /** No celular não cabe na barra de baixo: aparece no botão Mais. */
+  noMais?: boolean;
 };
 
 function useItensMenu(usuario: Usuario | null | undefined): ItemMenu[] {
   const { chamados } = useChamados();
   const lista = chamados ?? [];
-  const aguardando = lista.filter((c) => c.status === "aberto").length;
   const novas = lista.reduce((soma, c) => soma + c.nao_lidas, 0);
-  const fila: ItemMenu = {
-    rotulo: "Atendimento",
-    curto: "Fila",
-    href: "/tecnico",
-    icone: ListChecks,
-    contador: aguardando,
-    sentido: "aguardando",
-    novas,
-  };
+  const na = (etapa: keyof typeof ETAPAS) => lista.filter((c) => etapaDe(c, usuario) === etapa).length;
+  // Uma tela por etapa, na ordem em que o trabalho acontece.
+  const aguardando: ItemMenu = { ...ETAPAS.aguardando, icone: Hourglass, contador: na("aguardando"), sentido: "esperando um técnico" };
+  const meus: ItemMenu = { ...ETAPAS.meus, icone: MessagesSquare, contador: na("meus"), sentido: "com você", novas };
+  const equipe: ItemMenu = { ...ETAPAS.equipe, icone: Users, contador: na("equipe"), sentido: "com outros técnicos" };
 
   if (usuario?.perfil === "cliente") {
     return [
@@ -161,13 +172,17 @@ function useItensMenu(usuario: Usuario | null | undefined): ItemMenu[] {
       },
     ];
   }
-  if (usuario?.perfil === "tecnico") return [fila];
+  if (usuario?.perfil === "tecnico") {
+    return [aguardando, meus, equipe, { ...ETAPAS.resolvidos, icone: CircleCheckBig }];
+  }
   if (usuario?.perfil === "admin") {
     return [
       { rotulo: "Visão geral", curto: "Visão geral", href: "/admin", icone: LayoutDashboard },
-      fila,
+      aguardando,
+      meus,
+      { ...equipe, noMais: true },
       { rotulo: "Todos os chamados", curto: "Chamados", href: "/admin/chamados", icone: Table2 },
-      { rotulo: "Usuários", curto: "Usuários", href: "/admin/usuarios", icone: Users },
+      { rotulo: "Usuários", curto: "Usuários", href: "/admin/usuarios", icone: UserCog, noMais: true },
     ];
   }
   return [];
@@ -176,6 +191,21 @@ function useItensMenu(usuario: Usuario | null | undefined): ItemMenu[] {
 /** usePathname precisa de Suspense em rotas dinâmicas (ex.: /chamados/12). */
 function ComRota({ children }: { children: (ativo: string) => React.ReactNode }) {
   return children(usePathname());
+}
+
+/**
+ * O item aceso no menu. Dentro de um chamado, é a etapa em que ele está,
+ * para a pessoa não perder a noção de onde veio.
+ */
+function useItemAtivo(caminho: string | null) {
+  const usuario = useUsuario();
+  const { chamados } = useChamados();
+  const id = caminho?.match(/^\/chamados\/(\d+)$/)?.[1];
+  if (!id) return caminho;
+  if (usuario?.perfil === "cliente") return "/cliente";
+  if (usuario?.perfil !== "tecnico") return null;
+  const chamado = chamados?.find((c) => c.id === Number(id));
+  return chamado ? ETAPAS[etapaDe(chamado, usuario)].href : null;
 }
 
 // ---------------------------------------------------------------- Menu lateral
@@ -263,13 +293,14 @@ function AvisoNovas({ quantidade, className }: { quantidade: number; className: 
 /** O item da página atual tem a cor do fundo e encosta nela: menu e página viram uma peça só. */
 function LinksMenu({ ativo }: { ativo: string | null }) {
   const itens = useItensMenu(useUsuario());
+  const aceso = useItemAtivo(ativo);
   return itens.map(({ rotulo, href, icone: Icone, contador, sentido, novas }) => {
-    const selecionado = ativo === href;
+    const selecionado = aceso === href;
     return (
       <Link
         key={href}
         href={href}
-        aria-current={selecionado ? "page" : undefined}
+        aria-current={selecionado ? (ativo === href ? "page" : "true") : undefined}
         className={clsx(
           "flex h-11 items-center gap-3 rounded-l-lg pr-4 pl-3 font-semibold transition-colors",
           selecionado ? "bg-fundo text-texto" : "text-barra-suave hover:bg-barra-hover hover:text-white",
@@ -278,7 +309,8 @@ function LinksMenu({ ativo }: { ativo: string | null }) {
         <Icone className={clsx("size-5", selecionado && "text-ligacao")} aria-hidden />
         <span className="flex-1 truncate">{rotulo}</span>
         {!!novas && <AvisoNovas quantidade={novas} className={selecionado ? "bg-destaque text-white" : "bg-white text-[#3f3bc6]"} />}
-        {!!contador && (
+        {/* Mensagem nova é mais importante que o total, e os dois juntos cortariam o nome. */}
+        {!!contador && !novas && (
           <span className="tabular-nums">
             {contador}
             <span className="sr-only"> {sentido}</span>
@@ -300,20 +332,21 @@ function classeCelular(selecionado: boolean) {
 
 function LinksCelular({ ativo }: { ativo: string | null }) {
   const usuario = useUsuario();
-  const itens = useItensMenu(usuario);
+  const itens = useItensMenu(usuario).filter((i) => !i.noMais);
+  const aceso = useItemAtivo(ativo);
   return (
     <>
       {itens.map(({ curto, href, icone: Icone, contador, sentido, novas }) => (
-        <Link key={href} href={href} aria-current={ativo === href ? "page" : undefined} className={classeCelular(ativo === href)}>
+        <Link key={href} href={href} aria-current={ativo === href ? "page" : undefined} className={classeCelular(aceso === href)}>
           <span className="relative">
             <Icone className="size-5.5" aria-hidden />
-            {!!contador && (
+            {!!contador && !novas && (
               <span className="absolute -top-1.5 left-3.5 min-w-4.5 rounded-full bg-destaque px-1 text-center text-[0.6875rem] leading-4.5 font-bold text-white tabular-nums">
                 {contador}
                 <span className="sr-only"> {sentido}</span>
               </span>
             )}
-            {!!novas && <AvisoNovas quantidade={novas} className="absolute -top-1.5 right-4 bg-alerta text-folha" />}
+            {!!novas && <AvisoNovas quantidade={novas} className="absolute -top-1.5 left-3 bg-alerta text-folha" />}
           </span>
           {curto}
         </Link>
@@ -334,9 +367,10 @@ function LinksCelular({ ativo }: { ativo: string | null }) {
 
 function JanelaConta({ aoFechar }: { aoFechar: () => void }) {
   const { usuario, sair } = useSessao();
+  const extras = useItensMenu(usuario).filter((i) => i.noMais);
   if (!usuario) return null;
   return (
-    <Janela titulo="Sua conta" aoFechar={aoFechar} className="max-w-sm">
+    <Janela titulo={extras.length ? "Mais" : "Sua conta"} aoFechar={aoFechar} className="max-w-sm">
       <div className="flex items-center gap-3">
         <Avatar nome={usuario.nome} tamanho="lg" />
         <div className="min-w-0">
@@ -345,6 +379,17 @@ function JanelaConta({ aoFechar }: { aoFechar: () => void }) {
           <p className="text-nota text-suave">{PERFIS[usuario.perfil].rotulo}</p>
         </div>
       </div>
+      {extras.length > 0 && (
+        <nav aria-label="Outras telas" className="mt-5 divide-y divide-linha border-y border-linha">
+          {extras.map(({ rotulo, href, icone: Icone, contador }) => (
+            <Link key={href} href={href} onClick={aoFechar} className="flex h-13 items-center gap-3 font-semibold">
+              <Icone className="size-5 text-ligacao" aria-hidden />
+              <span className="flex-1">{rotulo}</span>
+              {!!contador && <span className="text-suave tabular-nums">{contador}</span>}
+            </Link>
+          ))}
+        </nav>
+      )}
       <div className="mt-6 space-y-3">
         <SeletorTema />
         <Botao

@@ -96,6 +96,21 @@ def _preencher_nao_lidas(sessao: Session, usuario: Usuario, chamados: Sequence[C
         chamado.nao_lidas = contagem.get(chamado.id, 0)
 
 
+def _preencher_ultima_mensagem(sessao: Session, chamados: Sequence[Chamado]) -> None:
+    """A mensagem mais recente de cada chamado, numa consulta só para a lista inteira."""
+    mais_recentes = (
+        select(func.max(Mensagem.id))
+        .where(Mensagem.chamado_id.in_([c.id for c in chamados]))
+        .group_by(Mensagem.chamado_id)
+    )
+    mensagens = sessao.scalars(
+        select(Mensagem).where(Mensagem.id.in_(mais_recentes)).options(selectinload(Mensagem.autor))
+    )
+    por_chamado = {m.chamado_id: m for m in mensagens}
+    for chamado in chamados:
+        chamado.ultima_mensagem = por_chamado.get(chamado.id)
+
+
 def abrir_chamado(sessao: Session, cliente: Usuario, dados: ChamadoCriar) -> Chamado:
     chamado = Chamado(**dados.model_dump(), status=StatusChamado.aberto, cliente_id=cliente.id)
     _registrar_historico(chamado, cliente, None, StatusChamado.aberto)
@@ -144,6 +159,7 @@ def listar_chamados(
         .limit(tamanho)
     ).all()
     _preencher_nao_lidas(sessao, usuario, itens)
+    _preencher_ultima_mensagem(sessao, itens)
     return list(itens), total
 
 
@@ -162,6 +178,7 @@ def buscar_chamado(sessao: Session, usuario: Usuario, chamado_id: int) -> Chamad
     if chamado is None or (usuario.perfil == Perfil.cliente and chamado.cliente_id != usuario.id):
         raise NaoEncontrado("Chamado não encontrado")
     _preencher_nao_lidas(sessao, usuario, [chamado])
+    _preencher_ultima_mensagem(sessao, [chamado])
     return chamado
 
 

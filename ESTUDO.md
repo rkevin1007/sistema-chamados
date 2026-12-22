@@ -371,7 +371,7 @@ Para versionar o banco junto com o código. Qualquer pessoa roda `alembic upgrad
 Mudar a tela antes de a API responder e desfazer se ela recusar. Usei ao assumir e mudar o status. Não usaria numa ação crítica, como um pagamento.
 
 **25. Como você garante que o código funciona?**
-São 73 testes da API cobrindo login, permissões, transições e a conversa, inclusive os casos que devem falhar. O GitHub Actions roda os testes num MySQL real, junto com lint e build, a cada push. E o Docker garante que o ambiente é o mesmo em qualquer computador.
+São 74 testes da API cobrindo login, permissões, transições e a conversa, inclusive os casos que devem falhar. O GitHub Actions roda os testes num MySQL real, junto com lint e build, a cada push. E o Docker garante que o ambiente é o mesmo em qualquer computador.
 
 ## 7. Exercícios
 

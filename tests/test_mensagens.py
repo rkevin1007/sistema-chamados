@@ -172,3 +172,19 @@ def test_categoria_do_chamado(client, cliente, abrir_chamado):
     assert resposta.json()["categoria"] == "configuracao"
     invalida = client.post("/chamados", headers=cliente[1], json={**dados, "categoria": "x"})
     assert invalida.status_code == 422
+
+
+def test_lista_traz_a_ultima_mensagem(client, cliente, tecnico, abrir_chamado, em_atendimento):
+    url, chamado_id = em_atendimento
+    sem_conversa = abrir_chamado(cliente[1], "Outro problema")["id"]
+    enviar(client, url, tecnico[1], "Quais luzes estão acesas?")
+    enviar(client, url, cliente[1], "a" * 300)
+
+    itens = client.get("/chamados", headers=tecnico[1]).json()["itens"]
+    ultimas = {c["id"]: c["ultima_mensagem"] for c in itens}
+
+    assert ultimas[sem_conversa] is None
+    assert ultimas[chamado_id]["autor"]["nome"] == "Maria Souza"
+    assert ultimas[chamado_id]["texto"] == "a" * 200  # só a prévia
+    detalhe = client.get(f"/chamados/{chamado_id}", headers=tecnico[1]).json()
+    assert detalhe["ultima_mensagem"] == ultimas[chamado_id]

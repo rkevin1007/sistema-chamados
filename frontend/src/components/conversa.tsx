@@ -40,7 +40,7 @@ export function Conversa({
   aoFechar: () => void;
 }) {
   const usuario = useUsuario();
-  const { zerarNaoLidas } = useChamados();
+  const { zerarNaoLidas, registrarMensagem } = useChamados();
   const { participa, aviso } = conversaDe(chamado, usuario);
 
   const [mensagens, setMensagens] = useState<Mensagem[] | null>(null);
@@ -87,7 +87,8 @@ export function Conversa({
 
   // Mensagem nova: acompanha o fim da conversa, menos se a pessoa subiu para ler o que veio antes.
   const total = mensagens?.length ?? 0;
-  const ultimaMinha = mensagens?.at(-1)?.autor.id === usuario?.id;
+  const ultima = mensagens?.at(-1);
+  const ultimaMinha = ultima?.autor.id === usuario?.id;
   useLayoutEffect(() => {
     const caixa = rolagem.current;
     if (!caixa || total === 0) return;
@@ -95,22 +96,28 @@ export function Conversa({
     else setTemNova(true);
   }, [total, ultimaMinha]);
 
+  useEffect(() => {
+    if (ultima) registrarMensagem(chamado.id, ultima);
+  }, [chamado.id, ultima, registrarMensagem]);
+
   // Espera as mensagens chegarem: antes disso a conversa ainda não tem o tamanho final.
   const carregou = mensagens !== null;
   useEffect(() => {
-    if (!carregou || (!abrirPronta && window.location.hash !== "#conversa")) return;
+    const alvo = window.location.hash;
+    const responder = abrirPronta || alvo === "#responder";
+    if (!carregou || (!responder && alvo !== "#conversa")) return;
     secao.current?.scrollIntoView({ block: "nearest" });
-    if (abrirPronta) secao.current?.querySelector("textarea")?.focus({ preventScroll: true });
+    if (responder) secao.current?.querySelector("textarea")?.focus({ preventScroll: true });
   }, [carregou, abrirPronta]);
 
   const relato = { id: 0, texto: chamado.descricao, autor: chamado.cliente, criado_em: chamado.criado_em };
   const outro = usuario?.perfil === "cliente" ? chamado.tecnico : chamado.cliente;
 
   return (
-    <section ref={secao} aria-label="Conversa" className="scroll-mt-18 scroll-mb-24 overflow-hidden lg:scroll-my-4 rounded-2xl border border-linha">
-      <h3 className="border-b border-linha px-4 py-3 font-bold sm:px-5">
+    <section ref={secao} aria-label="Conversa" className="scroll-mt-18 scroll-mb-24 overflow-hidden rounded-2xl border border-linha lg:scroll-my-4">
+      <h2 className="border-b border-linha px-4 py-3 font-bold sm:px-5">
         {participa && outro ? `Conversa com ${primeiroNome(outro.nome)}` : "Conversa"}
-      </h3>
+      </h2>
 
       <div className="relative">
         <div
@@ -123,7 +130,11 @@ export function Conversa({
             noFim.current = scrollHeight - scrollTop - clientHeight < 48;
             if (noFim.current) setTemNova(false);
           }}
-          className="max-h-[min(30rem,40dvh)] overflow-y-auto overscroll-contain px-4 py-4 -outline-offset-2 sm:px-5"
+          className={clsx(
+            "max-h-[min(30rem,40dvh)] overflow-y-auto overscroll-contain px-4 py-4 -outline-offset-2 sm:px-5",
+            // No computador, a conversa aberta ocupa a altura da tela, com o campo sempre à vista.
+            aviso ? "lg:max-h-[max(18rem,calc(100dvh-24rem))]" : "lg:h-[max(18rem,calc(100dvh-24rem))] lg:max-h-none",
+          )}
         >
           {mensagens === null && !falhou ? (
             <div className="space-y-3">

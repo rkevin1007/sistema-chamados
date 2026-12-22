@@ -2,6 +2,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.enums import Categoria, Prioridade, StatusChamado
 from app.schemas.comum import DataHoraUTC
+from app.schemas.mensagem import UltimaMensagem
 from app.schemas.usuario import UsuarioResumo
 
 
@@ -30,6 +31,7 @@ class ChamadoResposta(BaseModel):
     cliente: UsuarioResumo
     tecnico: UsuarioResumo | None
     nao_lidas: int = Field(description="Mensagens da conversa que você ainda não leu")
+    ultima_mensagem: UltimaMensagem | None = Field(description="Prévia da conversa")
     criado_em: DataHoraUTC
     atualizado_em: DataHoraUTC
 

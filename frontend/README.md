@@ -26,7 +26,7 @@ Se a API estiver em outro endereço, crie `frontend/.env.local` com `API_URL=htt
 | --- | --- |
 | `/` e `/cadastro` | quem ainda não entrou |
 | `/cliente` e `/cliente/novo` | cliente |
-| `/tecnico` | técnico e administrador |
+| `/tecnico` (aguardando), `/tecnico/atendimentos`, `/tecnico/equipe` e `/tecnico/resolvidos` | técnico e administrador |
 | `/chamados/[id]` | todos (o cliente, só os próprios) |
 | `/admin`, `/admin/chamados`, `/admin/usuarios` | administrador |
 
@@ -37,6 +37,7 @@ Se a API estiver em outro endereço, crie `frontend/.env.local` com `API_URL=htt
 | `Ctrl K` | Busca rápida por número ou título |
 | `N` | Abre a página de novo chamado (cliente) |
 | `Ctrl Enter` | Envia o novo chamado |
+| `Enter` | Envia a mensagem na conversa (`Shift Enter` pula linha) |
 | `Esc` | Fecha janelas |
 
 ## Estrutura
@@ -53,6 +54,7 @@ src/
     api.ts           tipos e chamadas
     sessao.tsx       usuário logado
     chamados.tsx     lista compartilhada, atualizada a cada 15 s
+    etapas.ts        em que etapa (e em que tela) cada chamado está
     regras.ts        quais botões cada perfil vê
     servidor/        código que só roda no servidor (cookie e endereço da API)
 ```

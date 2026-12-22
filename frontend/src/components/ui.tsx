@@ -76,7 +76,7 @@ export const classeCampo =
 
 // ---------------------------------------------------------------- Estrutura
 
-/** Área de conteúdo das páginas (menos a fila, que ocupa a tela toda). */
+/** Área de conteúdo das páginas. */
 export function Pagina({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
     <div className={clsx("w-full max-w-6xl px-4 py-6 sm:px-8 lg:px-10 lg:py-9", className)}>{children}</div>
@@ -109,9 +109,9 @@ export function Folha({ className, children }: { className?: string; children: R
   return <div className={clsx("rounded-2xl bg-folha", className)}>{children}</div>;
 }
 
-export type Aba<T extends string> = { valor: T; rotulo: string; total?: number; alerta?: string; novas?: string };
+export type Aba<T extends string> = { valor: T; rotulo: string; total?: number };
 
-/** Abas com contador. Os textos extras avisam o que pede atenção naquela aba. */
+/** Abas com contador. */
 export function Abas<T extends string>({
   abas,
   ativa,
@@ -141,14 +141,6 @@ export function Abas<T extends string>({
             {aba.rotulo}
             {aba.total !== undefined && (
               <span className={clsx("tabular-nums", selecionada ? "opacity-75" : "text-suave")}>{aba.total}</span>
-            )}
-            {aba.alerta && (
-              <span className="rounded-md bg-alerta-tinta px-1.5 py-0.5 text-nota font-semibold text-alerta">
-                {aba.alerta}
-              </span>
-            )}
-            {aba.novas && (
-              <span className="rounded-md bg-destaque px-1.5 py-0.5 text-nota font-semibold text-white">{aba.novas}</span>
             )}
           </button>
         );

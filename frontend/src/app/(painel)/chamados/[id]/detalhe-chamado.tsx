@@ -2,17 +2,25 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { ExigePerfil } from "@/components/exige-perfil";
 import { FichaChamado, FichaSkeleton } from "@/components/ficha-chamado";
 import { classesBotao, Folha, Pagina } from "@/components/ui";
+import { useChamados } from "@/lib/chamados";
+import { ETAPAS, etapaDe } from "@/lib/etapas";
 import { useUsuario } from "@/lib/sessao";
 
-const VOLTAR = {
-  cliente: { href: "/cliente", rotulo: "Meus chamados" },
-  tecnico: { href: "/tecnico", rotulo: "Fila de atendimento" },
-  admin: { href: "/admin/chamados", rotulo: "Todos os chamados" },
-};
+/** Para onde o Voltar leva. A equipe volta para a etapa em que o chamado está agora. */
+function useVoltar(id: number): { href: string; rotulo: string } {
+  const usuario = useUsuario();
+  const { chamados } = useChamados();
+  const veioDaEtapa = useSearchParams().get("de") === "etapa";
+
+  if (usuario?.perfil === "cliente") return { href: "/cliente", rotulo: "Meus chamados" };
+  if (usuario?.perfil === "admin" && !veioDaEtapa) return { href: "/admin/chamados", rotulo: "Todos os chamados" };
+  const chamado = chamados?.find((c) => c.id === id);
+  return ETAPAS[chamado ? etapaDe(chamado, usuario) : "aguardando"];
+}
 
 export function DetalheChamado() {
   return (
@@ -24,12 +32,11 @@ export function DetalheChamado() {
 
 function Conteudo() {
   const params = useParams<{ id: string }>();
-  const usuario = useUsuario();
   const id = Number(params.id);
-  const voltar = VOLTAR[usuario?.perfil ?? "cliente"];
+  const voltar = useVoltar(id);
 
   return (
-    <Pagina className="max-w-4xl">
+    <Pagina className="max-w-[80rem]!">
       <Link
         href={voltar.href}
         className="-ml-2 inline-flex h-10 items-center gap-2 rounded-lg px-2 font-semibold text-ligacao hover:bg-hover"
@@ -41,7 +48,6 @@ function Conteudo() {
         <FichaChamado
           key={id}
           id={id}
-          comoPagina
           acaoNaoEncontrado={
             <Link href={voltar.href} className={classesBotao("secundario")}>
               Voltar para {voltar.rotulo.toLowerCase()}
@@ -55,7 +61,7 @@ function Conteudo() {
 
 export function DetalheChamadoSkeleton() {
   return (
-    <Pagina className="max-w-4xl">
+    <Pagina className="max-w-[80rem]!">
       <Folha className="mt-13 p-4 sm:p-8">
         <FichaSkeleton />
       </Folha>

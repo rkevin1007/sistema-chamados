@@ -94,7 +94,7 @@ export function PainelAdmin() {
           <ListaEtapa
             chamados={aguardando}
             total={dados.por_status.aberto}
-            aba="aguardando"
+            status="aberto"
             vazio="Todos os clientes já estão sendo atendidos."
             detalhe={(c, agora) => `${c.cliente.nome}, há ${idade(c.criado_em, agora)}`}
           />
@@ -103,7 +103,7 @@ export function PainelAdmin() {
           <ListaEtapa
             chamados={atendendo}
             total={dados.por_status.em_andamento}
-            aba="equipe"
+            status="em_andamento"
             vazio="Ninguém está atendendo agora."
             detalhe={(c) => (c.tecnico ? `com ${primeiroNome(c.tecnico.nome)}` : "sem técnico")}
           />
@@ -160,13 +160,13 @@ function Etapa({
 function ListaEtapa({
   chamados,
   total,
-  aba,
+  status,
   vazio,
   detalhe,
 }: {
   chamados: Chamado[];
   total: number;
-  aba: string;
+  status: StatusChamado;
   vazio: string;
   detalhe: (c: Chamado, agora: number | null) => string;
 }) {
@@ -178,7 +178,7 @@ function ListaEtapa({
       {chamados.slice(0, MAXIMO_NA_ETAPA).map((c) => (
         <li key={c.id}>
           <Link
-            href={`/tecnico?chamado=${c.id}`}
+            href={`/chamados/${c.id}`}
             className="flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-hover"
           >
             <IconePrioridade prioridade={c.prioridade} className="mt-1 size-3.5" />
@@ -192,7 +192,7 @@ function ListaEtapa({
       {restantes > 0 && (
         <li>
           <Link
-            href={`/tecnico?aba=${aba}`}
+            href={`/admin/chamados?status=${status}`}
             className="flex items-center gap-1 rounded-lg px-3 py-2.5 font-semibold text-ligacao hover:bg-hover"
           >
             Ver mais {restantes}

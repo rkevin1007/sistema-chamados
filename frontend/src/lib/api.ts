@@ -33,6 +33,8 @@ export interface Chamado extends ChamadoCriar {
   tecnico: UsuarioResumo | null;
   /** Mensagens da conversa que quem está logado ainda não leu. */
   nao_lidas: number;
+  /** Prévia da conversa (texto encurtado). null = ninguém escreveu ainda. */
+  ultima_mensagem: Mensagem | null;
   criado_em: string; // ISO com fuso, ex.: 2026-12-18T13:00:00Z
   atualizado_em: string;
 }
