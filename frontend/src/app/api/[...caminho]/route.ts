@@ -3,6 +3,17 @@ import { NextResponse } from "next/server";
 import { API_URL, apagarSessao, COOKIE_SESSAO, respostaApiFora } from "@/lib/servidor/api";
 
 /**
+ * A requisição veio de uma página deste mesmo site? Compara com o cabeçalho Host
+ * (o endereço que o navegador usou), porque dentro do Docker o Next só conhece o
+ * endereço interno (0.0.0.0). Sem Origin não é navegador (ex.: curl): deixa passar.
+ */
+function mesmaOrigem(requisicao: NextRequest) {
+  const origem = requisicao.headers.get("origin");
+  if (!origem) return true;
+  return URL.canParse(origem) && new URL(origem).host === requisicao.headers.get("host");
+}
+
+/**
  * Repassa /api/* para a API FastAPI, colocando o token do cookie no cabeçalho
  * Authorization. Assim o navegador nunca vê o token, e a API não precisa de CORS.
  */
@@ -11,8 +22,7 @@ async function repassar(
   { params }: { params: Promise<{ caminho: string[] }> },
 ) {
   // Ações que mudam dados só são aceitas quando vêm desta mesma origem (defesa extra contra CSRF).
-  const origem = requisicao.headers.get("origin");
-  if (requisicao.method !== "GET" && origem && new URL(origem).host !== requisicao.nextUrl.host) {
+  if (requisicao.method !== "GET" && !mesmaOrigem(requisicao)) {
     return NextResponse.json({ detail: "Origem não permitida" }, { status: 403 });
   }
 
