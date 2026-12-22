@@ -1,0 +1,239 @@
+# Central de Chamados
+
+[![CI](https://github.com/rkevin1007/sistema-chamados/actions/workflows/ci.yml/badge.svg)](https://github.com/rkevin1007/sistema-chamados/actions/workflows/ci.yml)
+
+Sistema de chamados e ordens de serviço para um provedor de internet: o cliente abre um chamado, o técnico assume e resolve, e o administrador acompanha tudo por indicadores.
+
+**Python · FastAPI · SQLAlchemy · MySQL · Next.js · TypeScript · Docker**
+
+## O problema
+
+Num provedor pequeno, os pedidos de suporte chegam por telefone e mensagem e se perdem. O cliente não sabe se alguém está cuidando do caso, dois técnicos atendem o mesmo problema e ninguém consegue dizer quanto tempo leva para resolver.
+
+Aqui, cada pedido vira um chamado com dono, responsável, prioridade e status. Toda mudança fica registrada com quem fez e quando.
+
+## Capturas de tela
+
+<!-- TODO: colocar as imagens em docs/imagens/ e trocar cada linha por ![descrição](docs/imagens/arquivo.png) -->
+
+- 📷 *Captura pendente: tela de login (`docs/imagens/login.png`)*
+- 📷 *Captura pendente: fila do técnico (`docs/imagens/fila.png`)*
+- 📷 *Captura pendente: detalhe do chamado com histórico (`docs/imagens/detalhe.png`)*
+- 📷 *Captura pendente: painel do administrador (`docs/imagens/painel.png`)*
+
+## O que cada perfil faz
+
+| | Cliente | Técnico | Administrador |
+| --- | :---: | :---: | :---: |
+| Criar a própria conta | ✅ | | |
+| Abrir chamado | ✅ | | |
+| Ver chamados | só os próprios | todos | todos |
+| Assumir chamado | | se estiver sem técnico | qualquer um não resolvido |
+| Iniciar e resolver | | os seus | todos |
+| Reabrir chamado resolvido | | | ✅ |
+| Ver indicadores | | | ✅ |
+| Criar usuários, ativar e desativar | | | ✅ |
+
+O status segue sempre o mesmo caminho: **aguardando → em atendimento → resolvido**. Pular uma etapa é recusado pela API.
+
+O site também tem busca rápida (`Ctrl K`), filtros, exportação para CSV, tema claro e escuro e versão para celular.
+
+## Como rodar
+
+### Com Docker (recomendado)
+
+Só precisa do [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+```bash
+git clone https://github.com/rkevin1007/sistema-chamados.git
+cd sistema-chamados
+docker compose up --build
+```
+
+Quando os três serviços estiverem no ar:
+
+- Site: http://localhost:3000
+- Documentação interativa da API: http://localhost:8000/docs
+
+O banco já vem com usuários e chamados de exemplo.
+
+| Para | Comando |
+| --- | --- |
+| Parar, mantendo os dados | `docker compose down` |
+| Parar e apagar os dados | `docker compose down -v` |
+| Usar outras portas | defina `PORTA_FRONT` e `PORTA_API` antes de subir |
+
+### Contas de demonstração
+
+A senha de todas é `demo12345`. Na tela de login há um botão para cada perfil.
+
+| Perfil | Email |
+| --- | --- |
+| Administrador | `admin@demo.com` |
+| Técnico | `tecnico@demo.com` e `bia@demo.com` |
+| Cliente | `cliente@demo.com` e `joao@demo.com` |
+
+> Essas contas servem só para testar no seu computador. Não rode o seed num ambiente público.
+
+### Sem Docker
+
+Precisa de Python 3.13 ou mais novo, Node.js 24 e MySQL 8.4. Os comandos são para o PowerShell, no Windows.
+
+**1. Banco.** No MySQL, como root (troque a senha):
+
+```sql
+CREATE DATABASE sistema_chamados CHARACTER SET utf8mb4;
+CREATE USER 'chamados_app'@'localhost' IDENTIFIED BY 'sua-senha';
+GRANT ALL PRIVILEGES ON sistema_chamados.* TO 'chamados_app'@'localhost';
+```
+
+**2. API.** Na raiz do projeto:
+
+```powershell
+python -m venv venv
+.\venv\Scripts\activate
+pip install -r requirements-dev.txt
+copy .env.example .env          # preencha DB_SENHA e JWT_SEGREDO
+alembic upgrade head            # cria as tabelas
+python -m app.seed              # opcional: dados de demonstração
+uvicorn app.main:app --reload
+```
+
+**3. Site.** Em outro terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    N[Navegador] -->|"cookie httpOnly"| P["Next.js<br/>páginas e rotas /api"]
+    P -->|"Authorization: Bearer JWT"| R[Routers]
+    subgraph API["API FastAPI"]
+        R --> D["Dependências<br/>login, perfil, sessão"]
+        R --> S["Services<br/>regras de negócio"]
+        S --> M["Models<br/>SQLAlchemy"]
+    end
+    M --> B[(MySQL)]
+```
+
+O navegador só conversa com o Next. As rotas `/api` do Next leem o token do cookie e repassam a chamada para o FastAPI, que confere o token e as permissões em toda requisição.
+
+### Banco de dados
+
+```mermaid
+erDiagram
+    usuarios ||--o{ chamados : "abre (cliente_id)"
+    usuarios |o--o{ chamados : "atende (tecnico_id)"
+    chamados ||--|{ historico_status : "tem"
+    usuarios ||--o{ historico_status : "registra"
+
+    usuarios {
+        int id PK
+        varchar nome
+        varchar email UK
+        varchar senha_hash
+        varchar perfil "cliente, tecnico, admin"
+        bool ativo
+        datetime criado_em
+    }
+    chamados {
+        int id PK
+        varchar titulo
+        text descricao
+        varchar prioridade "baixa, media, alta"
+        varchar status "aberto, em_andamento, resolvido"
+        int cliente_id FK
+        int tecnico_id FK "vazio até alguém assumir"
+        datetime criado_em
+        datetime atualizado_em
+    }
+    historico_status {
+        int id PK
+        int chamado_id FK
+        int usuario_id FK
+        varchar status_anterior "vazio na abertura"
+        varchar status_novo
+        datetime criado_em
+    }
+```
+
+### Pastas
+
+```
+app/
+  core/        configuração, segurança (hash e JWT), permissões, erros
+  db/          conexão com o banco
+  models/      tabelas (SQLAlchemy)
+  schemas/     formato da entrada e da saída (Pydantic)
+  services/    regras de negócio
+  routers/     endpoints
+  seed.py      dados de demonstração
+migrations/    histórico do banco (Alembic)
+tests/         testes da API
+frontend/      site em Next.js (tem README próprio)
+```
+
+## Principais endpoints
+
+| Método e rota | O que faz | Quem pode |
+| --- | --- | --- |
+| `POST /auth/registrar` | Cria uma conta de cliente | público |
+| `POST /auth/login` | Devolve o token JWT | público |
+| `GET /auth/me` | Dados de quem está logado | logado |
+| `POST /chamados` | Abre um chamado | cliente |
+| `GET /chamados` | Lista com filtros, busca, ordenação e paginação | logado |
+| `GET /chamados/{id}` | Detalhe com histórico | logado |
+| `POST /chamados/{id}/assumir` | Vira responsável pelo chamado | técnico, admin |
+| `PATCH /chamados/{id}/status` | Muda o status | técnico, admin |
+| `GET /usuarios` | Lista usuários | admin |
+| `POST /usuarios` | Cria usuário de qualquer perfil | admin |
+| `PATCH /usuarios/{id}` | Edita, ativa ou desativa | admin |
+| `GET /indicadores` | Números do painel | admin |
+
+Exemplo de filtro: `GET /chamados?status=aberto&prioridade=alta&busca=roteador&ordenar=urgencia&pagina=1`
+
+Os erros seguem sempre o formato `{"detail": "mensagem"}`:
+
+| Código | Quando |
+| --- | --- |
+| 401 | sem login, token inválido ou vencido |
+| 403 | logado, mas sem permissão |
+| 404 | não existe (ou é de outro cliente) |
+| 409 | conflito: email repetido, transição de status inválida |
+| 422 | dados inválidos, com a lista de campos em `erros` |
+
+## Testes
+
+```powershell
+pytest                  # 58 testes da API, em um banco SQLite na memória
+ruff check .            # qualidade do código
+ruff format --check .   # formatação
+```
+
+No front, dentro de `frontend/`: `npm run lint` e `npm run build`.
+
+Os testes cobrem login, permissões de cada perfil, criação e busca de chamados, transições de status e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
+
+## Decisões técnicas
+
+- **Permissão conferida no back-end.** O site esconde botões e redireciona páginas só por conforto. Quem chamar a API direto recebe 401 ou 403.
+- **Token em cookie `httpOnly`, não em `localStorage`.** O JavaScript da página não consegue ler o cookie, o que reduz o estrago de um ataque XSS. Contra CSRF, o cookie é `SameSite=Lax` e a rota que repassa as chamadas confere a origem.
+- **Usuário buscado no banco a cada requisição.** Custa uma consulta, mas desativar alguém corta o acesso na hora, sem esperar o token vencer.
+- **404 para chamado de outro cliente.** Responder 403 confirmaria que aquele número existe.
+- **Senhas com Argon2.** É um algoritmo lento de propósito. O login responde igual para email inexistente e senha errada, para não revelar quem tem conta.
+- **Regras nos `services`, fora dos endpoints.** Os routers só recebem e respondem. As transições de status ficam numa tabela única, fácil de ler e de testar.
+- **Histórico em tabela própria.** Além de mostrar quem fez o quê, é dele que sai o tempo médio de resolução.
+- **Alembic em vez de `create_all`.** Cada mudança no banco vira um arquivo versionado, que pode ser aplicado e desfeito.
+- **Indicadores com `GROUP BY`.** As contagens são feitas pelo MySQL, em poucas consultas, e não trazendo todos os chamados para o Python.
+
+## Limitações e próximos passos
+
+- Dois técnicos que assumirem o mesmo chamado no mesmo instante podem passar os dois pela verificação. O próximo passo é travar a linha com `SELECT ... FOR UPDATE`.
+- Sair apaga o cookie, mas o token em si vale até vencer (8 horas). Uma lista de tokens revogados resolveria.
+- Ainda não há limite de tentativas de login, recuperação de senha, comentários nem anexos nos chamados.
+- O front não tem testes automatizados de tela.
