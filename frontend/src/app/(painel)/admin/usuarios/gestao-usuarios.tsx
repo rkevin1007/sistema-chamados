@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import { SearchX, UserPlus, Users, X } from "lucide-react";
 import { useCallback, useState } from "react";
+import { CampoSenha } from "@/components/campo-senha";
 import { CampoBusca } from "@/components/filtros";
 import { Paginacao } from "@/components/paginacao";
 import { Avatar } from "@/components/pessoa";
@@ -304,19 +305,16 @@ function NovoUsuario({ aoFechar, aoCriar }: { aoFechar: () => void; aoCriar: (u:
             <span className="mb-1 block text-xs text-suave">Email</span>
             <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={campo} />
           </label>
-          <label className="block">
-            <span className="mb-1 block text-xs text-suave">Senha inicial</span>
-            <input
-              required
-              type="password"
-              minLength={8}
-              autoComplete="new-password"
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              className={campo}
-              placeholder="Pelo menos 8 caracteres"
-            />
-          </label>
+          <CampoSenha
+            rotulo="Senha inicial"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={senha}
+            onChange={(e) => setSenha(e.target.value)}
+            className={campo}
+            placeholder="Pelo menos 8 caracteres"
+          />
         </div>
 
         {erro && (

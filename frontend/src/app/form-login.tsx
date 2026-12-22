@@ -4,6 +4,7 @@ import { ArrowRight, Headset, ShieldCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { CampoSenha } from "@/components/campo-senha";
 import { classeCampo } from "@/components/fundo-marca";
 import { Botao } from "@/components/ui";
 import { api, ApiError, type Perfil } from "@/lib/api";
@@ -65,17 +66,14 @@ export function FormLogin() {
             className={classeCampo}
           />
         </label>
-        <label className="block">
-          <span className="mb-1 block text-xs text-suave">Senha</span>
-          <input
-            type="password"
-            required
-            autoComplete="current-password"
-            value={senha}
-            onChange={(e) => setSenha(e.target.value)}
-            className={classeCampo}
-          />
-        </label>
+        <CampoSenha
+          rotulo="Senha"
+          required
+          autoComplete="current-password"
+          value={senha}
+          onChange={(e) => setSenha(e.target.value)}
+          className={classeCampo}
+        />
 
         {erro && (
           <p role="alert" className="rounded-lg border border-perigo/25 bg-perigo/[0.06] px-3 py-2 text-[13px] text-perigo">
