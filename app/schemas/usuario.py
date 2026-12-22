@@ -21,7 +21,12 @@ class UsuarioResposta(UsuarioResumo):
     email: EmailStr
     ativo: bool
     trocar_senha: bool
+    avisos_email: bool
     criado_em: DataHoraUTC
+
+
+class MinhasPreferencias(BaseModel):
+    avisos_email: bool
 
 
 class RegistrarCliente(BaseModel):

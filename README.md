@@ -37,6 +37,7 @@ Aqui, cada pedido vira um chamado com dono, responsável, prioridade e status. T
 | Ver indicadores | | | ✅ |
 | Criar usuários, ativar e desativar | | | ✅ |
 | Trocar a própria senha e recuperar por e-mail | ✅ | ✅ | ✅ |
+| Receber avisos por e-mail dos próprios chamados | ✅ | ✅ | ✅ |
 | Gerar senha provisória para outra pessoa | | | ✅ |
 
 O status segue sempre o mesmo caminho: **aguardando → em atendimento → resolvido**. Pular uma etapa é recusado pela API.
@@ -239,6 +240,7 @@ frontend/      site em Next.js (tem README próprio)
 | `POST /auth/login` | Devolve o token JWT | público |
 | `GET /auth/me` | Dados de quem está logado | logado |
 | `POST /auth/senha` | Troca a própria senha | logado |
+| `PATCH /auth/me` | Liga ou desliga os avisos por e-mail | qualquer pessoa logada |
 | `POST /auth/esqueci` | Envia o link de recuperação por e-mail | público |
 | `POST /auth/redefinir` | Cria a nova senha com o link do e-mail | quem tem o link |
 | `POST /chamados` | Abre um chamado | cliente |
@@ -300,6 +302,7 @@ Os testes cobrem login, senhas, permissões de cada perfil, criação e busca de
 - **Alembic em vez de `create_all`.** Cada mudança no banco vira um arquivo versionado, que pode ser aplicado e desfeito.
 - **Indicadores com `GROUP BY`.** As contagens são feitas pelo MySQL, em poucas consultas, e não trazendo todos os chamados para o Python.
 - **Conversa por consulta periódica, sem WebSocket.** Com a conversa aberta, o site pede só as mensagens novas a cada 4 segundos. É simples e passa pelo mesmo caminho seguro das outras chamadas. Com muita gente conversando ao mesmo tempo, o próximo passo seria WebSocket.
+- **Aviso só para quem não está no site.** Uma mensagem vira e-mail se ficar alguns minutos sem ser lida, e um novo aviso só sai depois que a pessoa abrir a conversa. Dez mensagens seguidas viram um e-mail.
 - **Foto regravada antes de guardar.** A API abre a imagem, reduz e grava outra em JPEG. O que não é imagem não passa, e a localização (GPS) que o celular esconde na foto é descartada. Ela só abre para quem pode ver o chamado.
 - **Foto no banco, e não em uma pasta.** Depois de reduzida ela tem poucas centenas de KB, é gravada na mesma transação da mensagem e entra no mesmo backup. Com muito volume, o próximo passo seria um serviço de arquivos, como o S3.
 - **Visita em tabela própria, sem criar um novo status.** O chamado continua "em atendimento" enquanto a visita vai de proposta a confirmada. Remarcar cria outra linha, então o histórico das datas não se perde.
@@ -309,5 +312,6 @@ Os testes cobrem login, senhas, permissões de cada perfil, criação e busca de
 - Dois técnicos que assumirem o mesmo chamado no mesmo instante podem passar os dois pela verificação. O próximo passo é travar a linha com `SELECT ... FOR UPDATE`.
 - Sair apaga o cookie, mas o token em si vale até vencer (8 horas) ou até a senha mudar. Uma lista de tokens revogados resolveria.
 - Ainda não há limite de tentativas de login.
-- As mensagens novas só aparecem com o site aberto: não há aviso por e-mail ou WhatsApp.
+- Os avisos saem só por e-mail. Pelo WhatsApp seria preciso uma conta comercial aprovada e paga na Meta.
+- Quem confere as mensagens não lidas é uma thread da própria API. Com mais de uma cópia da API no ar, essa parte precisaria ir para um serviço separado, para não avisar em dobro.
 - O front não tem testes automatizados de tela.

@@ -18,6 +18,7 @@ import {
   ErroFormulario,
   EstadoVazio,
   Folha,
+  Interruptor,
   Pagina,
   Skeleton,
 } from "@/components/ui";
@@ -243,39 +244,12 @@ function CartaoUsuario({
         {souEu ? (
           <p className="flex h-11 items-center text-nota text-suave">Esta é a sua conta.</p>
         ) : (
-          <Interruptor ligado={usuario.ativo} nome={usuario.nome} aoMudar={aoMudar} />
+          <Interruptor ligado={usuario.ativo} rotulo={`Acesso de ${usuario.nome}`} aoMudar={aoMudar}>
+            {usuario.ativo ? "Pode entrar no sistema" : "Sem acesso ao sistema"}
+          </Interruptor>
         )}
       </div>
     </li>
-  );
-}
-
-/** Liga e desliga o acesso da pessoa ao sistema. */
-function Interruptor({ ligado, nome, aoMudar }: { ligado: boolean; nome: string; aoMudar: () => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={ligado}
-      aria-label={`Acesso de ${nome}`}
-      onClick={aoMudar}
-      className="flex h-11 w-full items-center justify-between gap-2.5 rounded-lg text-nota font-semibold whitespace-nowrap"
-    >
-      <span className={clsx(!ligado && "text-suave")}>{ligado ? "Pode entrar no sistema" : "Sem acesso ao sistema"}</span>
-      <span
-        className={clsx(
-          "h-6 w-10 shrink-0 rounded-full p-0.5 transition-colors duration-200",
-          ligado ? "bg-destaque" : "bg-borda-campo",
-        )}
-      >
-        <span
-          className={clsx(
-            "block size-5 rounded-full bg-white transition-transform duration-200 ease-saida",
-            ligado && "translate-x-4",
-          )}
-        />
-      </span>
-    </button>
   );
 }
 

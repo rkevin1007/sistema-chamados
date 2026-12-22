@@ -4,11 +4,11 @@ from fastapi import APIRouter, BackgroundTasks, Depends, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.core.config import configuracoes
-from app.core.deps import LogadoDep, SessaoDep
+from app.core.deps import LogadoDep, SessaoDep, UsuarioDep
 from app.core.seguranca import criar_token
 from app.models import Perfil, Usuario
 from app.schemas.auth import Aviso, PedirLink, RedefinirSenha, Token, TrocarSenha
-from app.schemas.usuario import RegistrarCliente, UsuarioResposta
+from app.schemas.usuario import MinhasPreferencias, RegistrarCliente, UsuarioResposta
 from app.services import emails, senhas
 from app.services import usuarios as servico
 
@@ -37,6 +37,14 @@ def registrar(dados: RegistrarCliente, sessao: SessaoDep):
 
 @router.get("/me", response_model=UsuarioResposta)
 def eu(usuario: LogadoDep):
+    return usuario
+
+
+@router.patch("/me", response_model=UsuarioResposta)
+def mudar_preferencias(dados: MinhasPreferencias, sessao: SessaoDep, usuario: UsuarioDep):
+    """Liga ou desliga os avisos por e-mail."""
+    usuario.avisos_email = dados.avisos_email
+    sessao.commit()
     return usuario
 
 

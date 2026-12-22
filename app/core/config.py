@@ -55,6 +55,8 @@ class Configuracoes(BaseSettings):
     smtp_senha: str = ""
     smtp_seguranca: Literal["starttls", "ssl", "nenhuma"] = "starttls"
     email_remetente: str = "nao-responda@localhost"
+    # Quanto uma mensagem espera ser lida no site antes de virar um aviso por e-mail.
+    avisos_minutos: int = 5
 
     @property
     def url_banco(self) -> URL | str:

@@ -42,6 +42,7 @@ services:
       SMTP_PORTA: 1025
       SMTP_SEGURANCA: nenhuma
       EMAIL_REMETENTE: nao-responda@demo.com
+      AVISOS_MINUTOS: 1
     ports:
       - "127.0.0.1:${PORTA_API:-8000}:8000"
     depends_on:

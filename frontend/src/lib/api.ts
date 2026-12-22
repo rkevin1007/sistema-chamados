@@ -20,6 +20,8 @@ export interface Usuario extends UsuarioResumo {
   ativo: boolean;
   /** Entrou com uma senha provisória e precisa criar a própria. */
   trocar_senha: boolean;
+  /** Recebe e-mails sobre os próprios chamados. */
+  avisos_email: boolean;
   criado_em: string;
 }
 
@@ -210,6 +212,7 @@ export const api = {
     requisicao<{ usuario: Usuario }>("/auth/registrar", json("POST", dados)),
   sair: () => requisicao<{ ok: boolean }>("/auth/logout", json("POST")),
   eu: () => requisicao<Usuario>("/auth/me"),
+  definirAvisos: (avisos_email: boolean) => requisicao<Usuario>("/auth/me", json("PATCH", { avisos_email })),
   trocarSenha: (senha_atual: string, nova_senha: string) =>
     requisicao<{ usuario: Usuario }>("/auth/senha", json("POST", { senha_atual, nova_senha })),
   esqueciSenha: (email: string) => requisicao<{ detail: string }>("/auth/esqueci", json("POST", { email })),

@@ -74,6 +74,45 @@ export function Tecla({ children, className }: { children: React.ReactNode; clas
 export const classeCampo =
   "h-11 w-full rounded-lg border border-borda-campo bg-folha px-3 text-corpo text-texto transition-colors hover:border-suave focus:border-ligacao focus:outline-2 focus:outline-offset-0 focus:outline-ligacao/30 aria-invalid:border-perigo";
 
+/** Chave de ligar e desligar, com o texto à esquerda. */
+export function Interruptor({
+  ligado,
+  rotulo,
+  aoMudar,
+  children,
+}: {
+  ligado: boolean;
+  rotulo: string;
+  aoMudar: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={ligado}
+      aria-label={rotulo}
+      onClick={aoMudar}
+      className="flex h-11 w-full items-center justify-between gap-2.5 rounded-lg text-nota font-semibold whitespace-nowrap"
+    >
+      <span className={clsx(!ligado && "text-suave")}>{children}</span>
+      <span
+        className={clsx(
+          "h-6 w-10 shrink-0 rounded-full p-0.5 transition-colors duration-200",
+          ligado ? "bg-destaque" : "bg-borda-campo",
+        )}
+      >
+        <span
+          className={clsx(
+            "block size-5 rounded-full bg-white transition-transform duration-200 ease-saida",
+            ligado && "translate-x-4",
+          )}
+        />
+      </span>
+    </button>
+  );
+}
+
 // ---------------------------------------------------------------- Estrutura
 
 /** Área de conteúdo das páginas. */
