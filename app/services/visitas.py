@@ -19,7 +19,7 @@ from app.models import (
     Visita,
 )
 from app.models.tempo import hoje
-from app.services.chamados import buscar_chamado
+from app.services.chamados import buscar_chamado, travar_chamado
 
 DIAS_A_FRENTE = 60
 
@@ -70,6 +70,7 @@ def _visita_ativa(chamado: Chamado) -> Visita:
 def propor(
     sessao: Session, usuario: Usuario, chamado_id: int, data: date, periodo: Periodo
 ) -> Chamado:
+    travar_chamado(sessao, chamado_id)
     chamado = buscar_chamado(sessao, usuario, chamado_id)
     _exigir_atendimento(chamado)
     _exigir_responsavel(chamado, usuario)
@@ -98,6 +99,7 @@ def propor(
 
 
 def confirmar(sessao: Session, cliente: Usuario, chamado_id: int, endereco: str) -> Chamado:
+    travar_chamado(sessao, chamado_id)
     chamado = buscar_chamado(sessao, cliente, chamado_id)
     _exigir_atendimento(chamado)
     visita = _visita_ativa(chamado)
@@ -115,6 +117,7 @@ def confirmar(sessao: Session, cliente: Usuario, chamado_id: int, endereco: str)
 
 def pedir_outra_data(sessao: Session, cliente: Usuario, chamado_id: int, motivo: str) -> Chamado:
     """O cliente não pode nesse dia, mesmo que já tenha confirmado antes."""
+    travar_chamado(sessao, chamado_id)
     chamado = buscar_chamado(sessao, cliente, chamado_id)
     _exigir_atendimento(chamado)
     visita = _visita_ativa(chamado)
@@ -130,6 +133,7 @@ def pedir_outra_data(sessao: Session, cliente: Usuario, chamado_id: int, motivo:
 
 
 def cancelar(sessao: Session, usuario: Usuario, chamado_id: int) -> Chamado:
+    travar_chamado(sessao, chamado_id)
     chamado = buscar_chamado(sessao, usuario, chamado_id)
     _exigir_atendimento(chamado)
     _exigir_responsavel(chamado, usuario)

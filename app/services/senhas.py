@@ -19,6 +19,7 @@ from app.core.seguranca import (
     verificar_senha,
 )
 from app.models import Usuario
+from app.services import limites
 from app.services.emails import Email
 from app.services.usuarios import buscar_usuario, normalizar_email
 
@@ -33,8 +34,10 @@ def _definir(usuario: Usuario, nova: str, *, provisoria: bool = False) -> None:
 
 
 def trocar(sessao: Session, usuario: Usuario, atual: str, nova: str) -> Usuario:
+    limites.registrar_senha(sessao, usuario.email)
     if not verificar_senha(atual, usuario.senha_hash):
         raise DadosInvalidos("A senha atual está incorreta")
+    limites.liberar(sessao, usuario.email)
     if atual == nova:
         raise DadosInvalidos("Escolha uma senha diferente da atual")
     _definir(usuario, nova)
@@ -47,7 +50,9 @@ def pedir_link(sessao: Session, email: str) -> Email | None:
 
     Quem chama responde igual nos dois casos, para não revelar quem tem conta.
     """
-    usuario = sessao.scalar(select(Usuario).where(Usuario.email == normalizar_email(email)))
+    email = normalizar_email(email)
+    limites.registrar_link(sessao, email)
+    usuario = sessao.scalar(select(Usuario).where(Usuario.email == email))
     if usuario is None or not usuario.ativo:
         return None
     minutos = configuracoes.senha_link_minutos
@@ -77,6 +82,7 @@ def redefinir(sessao: Session, token: str, nova: str) -> None:
         raise DadosInvalidos(invalido)
     _definir(usuario, nova)
     sessao.commit()
+    limites.liberar(sessao, usuario.email)  # quem errou a senha várias vezes já pode entrar
 
 
 def gerar_provisoria(sessao: Session, admin: Usuario, usuario_id: int) -> str:
@@ -87,4 +93,5 @@ def gerar_provisoria(sessao: Session, admin: Usuario, usuario_id: int) -> str:
     senha = "".join(secrets.choice(LETRAS) for _ in range(10))
     _definir(usuario, senha, provisoria=True)
     sessao.commit()
+    limites.liberar(sessao, usuario.email)
     return senha

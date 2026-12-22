@@ -21,7 +21,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.seguranca import criar_token
 from app.db.base import Base
-from app.db.session import obter_sessao
+from app.db.session import criar_engine, obter_sessao
 from app.main import app
 from app.models import Perfil, Usuario
 from app.services.emails import Email
@@ -36,7 +36,7 @@ if URL_TESTE.startswith("sqlite"):
         URL_TESTE, connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
 else:
-    engine = create_engine(URL_TESTE, pool_pre_ping=True)
+    engine = criar_engine(URL_TESTE)
 
 SessaoTeste = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 

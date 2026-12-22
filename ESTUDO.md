@@ -295,6 +295,8 @@ No computador os testes usam SQLite na memória, que é rápido. Na CI usam MySQ
 | Tabela de histórico | Só o status atual | Responde quem, quando e quanto tempo levou |
 | E-mail só da mensagem não lida | Um e-mail por mensagem | Quem está conversando no site não precisa de aviso, e dez mensagens seguidas virariam dez e-mails |
 | Foto guardada no banco | Pasta no servidor ou S3 | Já reduzida, é pequena. Grava junto com a mensagem e entra no mesmo backup |
+| `SELECT ... FOR UPDATE` ao mudar um chamado | Só conferir se já tem técnico | Entre conferir e gravar cabe outra pessoa. A trava faz a segunda esperar a primeira terminar |
+| Contar tentativas no banco | Contar na memória da API | Reiniciar a API não zera a contagem, e funciona com mais de uma cópia no ar |
 | Regravar a foto recebida | Guardar o arquivo como veio | O nome e o tipo do arquivo podem mentir. Abrir e gravar de novo garante que é uma imagem e apaga o GPS |
 | Visita em tabela própria | Um status "visita agendada" | O chamado continua em atendimento e a conversa segue aberta. A visita tem o próprio caminho: proposta, confirmada ou recusada |
 | Data da visita sem hora nem fuso | Data e hora em UTC | É um dia do calendário. Convertido para UTC, o dia 15 poderia virar 14 em outro fuso |
@@ -401,4 +403,4 @@ Do mais fácil para o mais difícil. Faça cada um numa branch e rode `pytest` n
 3. Crie um filtro por técnico em `GET /chamados` (`?tecnico_id=2`) e um teste para ele.
 4. Adicione o campo `telefone` ao usuário: model, migração, schema e tela.
 5. A conversa (`app/services/mensagens.py`) passa por todas as camadas: siga uma mensagem da tela até o banco. Depois, permita apagar a própria mensagem por até 1 minuto: endpoint, regra, testes e tela.
-6. Resolva a corrida ao assumir um chamado, usando `with_for_update()` do SQLAlchemy.
+6. Apague a linha `travar_chamado(...)` de `assumir_chamado` e rode `tests/test_simultaneos.py` no MySQL. Explique o que aconteceu e por que o SQLite pula esse teste.

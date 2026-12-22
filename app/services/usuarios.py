@@ -7,6 +7,7 @@ from app.core.erros import Conflito, NaoAutenticado, NaoEncontrado, SemPermissao
 from app.core.seguranca import HASH_FALSO, gerar_hash_senha, verificar_senha
 from app.models import Perfil, Usuario
 from app.schemas.usuario import UsuarioAtualizar
+from app.services import limites
 
 
 def normalizar_email(email: str) -> str:
@@ -25,12 +26,15 @@ def criar_usuario(sessao: Session, nome: str, email: str, senha: str, perfil: Pe
 
 
 def autenticar(sessao: Session, email: str, senha: str) -> Usuario:
-    usuario = sessao.scalar(select(Usuario).where(Usuario.email == normalizar_email(email)))
+    email = normalizar_email(email)
+    limites.registrar_senha(sessao, email)
+    usuario = sessao.scalar(select(Usuario).where(Usuario.email == email))
     # Verifica um hash mesmo quando o email não existe, para a resposta levar o
     # mesmo tempo nos dois casos. A mensagem também é a mesma: não revela se o email existe.
     senha_ok = verificar_senha(senha, usuario.senha_hash if usuario else HASH_FALSO)
     if usuario is None or not senha_ok:
         raise NaoAutenticado("Email ou senha incorretos")
+    limites.liberar(sessao, email)
     if not usuario.ativo:
         raise SemPermissao("Sua conta está desativada. Fale com o administrador")
     return usuario

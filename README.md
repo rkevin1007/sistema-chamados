@@ -275,6 +275,7 @@ Os erros seguem sempre o formato `{"detail": "mensagem"}`:
 | 409 | conflito: email repetido, transição de status inválida |
 | 413 | arquivo grande demais |
 | 422 | dados inválidos, com a lista de campos em `erros` |
+| 429 | tentativas demais; `Retry-After` diz quantos segundos esperar |
 
 ## Testes
 
@@ -297,6 +298,8 @@ Os testes cobrem login, senhas, permissões de cada perfil, criação e busca de
 - **Senhas com Argon2.** É um algoritmo lento de propósito. O login responde igual para email inexistente e senha errada, para não revelar quem tem conta.
 - **Link de recuperação que só vale uma vez, sem tabela.** O token do e-mail leva a versão da sessão do usuário. Ao mudar a senha, a versão aumenta: o link usado, os links antigos e os outros logins param de valer juntos. O token vai depois do `#` no endereço, parte que o navegador não envia a nenhum servidor.
 - **"Esqueci minha senha" responde sempre igual.** Assim ninguém usa a tela para descobrir quem tem conta.
+- **Cinco senhas erradas em 15 minutos bloqueiam as próximas.** Nem a senha certa passa durante o bloqueio, senão ele confirmaria um chute. Vale igual para e-mail sem conta. Quem esqueceu a senha não precisa esperar: o link por e-mail libera a entrada.
+- **Uma mudança por vez em cada chamado.** Se dois técnicos clicam em "Assumir" no mesmo instante, `SELECT ... FOR UPDATE` faz o segundo esperar, ver que já tem responsável e receber o aviso. Os testes disparam os cliques em paralelo no MySQL.
 - **Regras nos `services`, fora dos endpoints.** Os routers só recebem e respondem. As transições de status ficam numa tabela única, fácil de ler e de testar.
 - **Histórico em tabela própria.** Além de mostrar quem fez o quê, é dele que sai o tempo médio de resolução.
 - **Alembic em vez de `create_all`.** Cada mudança no banco vira um arquivo versionado, que pode ser aplicado e desfeito.
@@ -309,9 +312,8 @@ Os testes cobrem login, senhas, permissões de cada perfil, criação e busca de
 
 ## Limitações e próximos passos
 
-- Dois técnicos que assumirem o mesmo chamado no mesmo instante podem passar os dois pela verificação. O próximo passo é travar a linha com `SELECT ... FOR UPDATE`.
 - Sair apaga o cookie, mas o token em si vale até vencer (8 horas) ou até a senha mudar. Uma lista de tokens revogados resolveria.
-- Ainda não há limite de tentativas de login.
+- O limite de tentativas é por e-mail. Contra quem testa uma senha comum em milhares de contas, o lugar certo é o servidor na frente do site (Nginx, Cloudflare), que enxerga o IP.
 - Os avisos saem só por e-mail. Pelo WhatsApp seria preciso uma conta comercial aprovada e paga na Meta.
 - Quem confere as mensagens não lidas é uma thread da própria API. Com mais de uma cópia da API no ar, essa parte precisaria ir para um serviço separado, para não avisar em dobro.
 - O front não tem testes automatizados de tela.

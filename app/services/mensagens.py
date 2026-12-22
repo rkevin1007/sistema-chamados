@@ -14,7 +14,12 @@ from app.models import (
     Usuario,
 )
 from app.services import fotos
-from app.services.chamados import buscar_chamado, contar_nao_lidas, participa_da_conversa
+from app.services.chamados import (
+    buscar_chamado,
+    contar_nao_lidas,
+    participa_da_conversa,
+    travar_chamado,
+)
 
 LIMITE_POR_BUSCA = 200
 
@@ -46,6 +51,7 @@ def _verificar_se_pode_escrever(chamado: Chamado, usuario: Usuario) -> None:
 
 
 def enviar_mensagem(sessao: Session, usuario: Usuario, chamado_id: int, texto: str) -> Mensagem:
+    travar_chamado(sessao, chamado_id)  # não entra mensagem depois de resolvido
     chamado = buscar_chamado(sessao, usuario, chamado_id)
     _verificar_se_pode_escrever(chamado, usuario)
     mensagem = Mensagem(chamado_id=chamado_id, texto=texto, autor=usuario)

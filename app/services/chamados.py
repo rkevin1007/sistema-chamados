@@ -190,8 +190,19 @@ def buscar_chamado(sessao: Session, usuario: Usuario, chamado_id: int) -> Chamad
     return chamado
 
 
+def travar_chamado(sessao: Session, chamado_id: int) -> None:
+    """Uma mudança por vez em cada chamado (SELECT ... FOR UPDATE).
+
+    Se dois técnicos clicam em "Assumir" juntos, o segundo espera aqui até o primeiro
+    gravar. Só depois lê o chamado, vê que já tem responsável e recebe o aviso. A trava
+    sai sozinha no commit, ou no fim da requisição se algo der errado.
+    """
+    sessao.execute(select(Chamado.id).where(Chamado.id == chamado_id).with_for_update())
+
+
 def assumir_chamado(sessao: Session, usuario: Usuario, chamado_id: int) -> Chamado:
     """O técnico vira o responsável. Se o chamado estava aguardando, o atendimento começa."""
+    travar_chamado(sessao, chamado_id)
     chamado = buscar_chamado(sessao, usuario, chamado_id)
     if chamado.status == StatusChamado.resolvido:
         raise Conflito(
@@ -222,6 +233,7 @@ def _encerrar_visita(chamado: Chamado) -> None:
 def atualizar_status(
     sessao: Session, usuario: Usuario, chamado_id: int, novo: StatusChamado
 ) -> Chamado:
+    travar_chamado(sessao, chamado_id)
     chamado = buscar_chamado(sessao, usuario, chamado_id)
     atual = chamado.status
 
