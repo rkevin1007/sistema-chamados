@@ -22,11 +22,15 @@ from app.models import (
     LeituraConversa,
     Mensagem,
     Perfil,
+    Periodo,
     Prioridade,
+    SituacaoVisita,
     StatusChamado,
     Usuario,
+    Visita,
 )
-from app.models.tempo import agora_utc
+from app.models.tempo import agora_utc, hoje
+from app.services import visitas
 
 SENHA_DEMO = "demo12345"
 
@@ -113,6 +117,15 @@ CHAMADOS = [
             ("tecnico@demo.com", StatusChamado.resolvido, 9),
         ],
     ),
+    (
+        "joao@demo.com",
+        Categoria.visita,
+        "Instalar um segundo ponto no quarto",
+        "O sinal não chega no quarto dos fundos. Queria um ponto de rede lá.",
+        Prioridade.media,
+        28,
+        [("tecnico@demo.com", StatusChamado.em_andamento, 3)],
+    ),
 ]
 
 # Título do chamado -> conversa: (quem escreveu, texto, horas depois da abertura)
@@ -143,12 +156,31 @@ CONVERSAS = {
         ("bia@demo.com", "Oi, Maria! Quantos metros tem do roteador até o escritório?", 6.2),
         ("cliente@demo.com", "Uns 12 metros, passando pelo corredor.", 7),
         ("bia@demo.com", "Perfeito, levo o cabo. Qual dia fica melhor para você?", 7.5),
+        ("cliente@demo.com", "Qualquer dia desta semana, de preferência cedo.", 9),
+        ("bia@demo.com", "Posso fazer uma visita: {visita}. Você confirma?", 9.4),
     ],
+    "Instalar um segundo ponto no quarto": [
+        ("tecnico@demo.com", "Oi, João! Consigo passar o cabo por fora ou é apartamento?", 3.2),
+        ("joao@demo.com", "É casa, dá para passar por fora.", 4),
+        ("tecnico@demo.com", "Posso fazer uma visita: {visita}. Você confirma?", 4.5),
+        ("joao@demo.com", "Visita confirmada: {visita}.", 5),
+    ],
+}
+
+# Título do chamado -> visita: (dias a partir de hoje, período, situação, endereço)
+VISITAS = {
+    "Agendar visita técnica": (2, Periodo.manha, SituacaoVisita.proposta, None),
+    "Instalar um segundo ponto no quarto": (
+        1,
+        Periodo.tarde,
+        SituacaoVisita.confirmada,
+        "Rua das Acácias, 45, Jardim América",
+    ),
 }
 
 
 def limpar(sessao: Session) -> None:
-    for modelo in (LeituraConversa, Mensagem, HistoricoStatus, Chamado, Usuario):
+    for modelo in (LeituraConversa, Mensagem, Visita, HistoricoStatus, Chamado, Usuario):
         sessao.execute(delete(modelo))
     sessao.commit()
 
@@ -198,6 +230,17 @@ def popular(sessao: Session) -> None:
             chamado.status = novo_status
             chamado.tecnico_id = autor.id
             chamado.atualizado_em = quando
+        texto_visita = ""
+        if titulo in VISITAS:
+            dias, periodo, situacao, endereco = VISITAS[titulo]
+            visita = Visita(
+                data=hoje() + timedelta(days=dias),
+                periodo=periodo,
+                situacao=situacao,
+                endereco=endereco,
+            )
+            chamado.visitas.append(visita)
+            texto_visita = visitas.quando(visita)
         sessao.add(chamado)
         sessao.flush()  # gera o id do chamado, usado pelas mensagens
         lido_ate: dict[int, int] = {}  # id do usuário -> última mensagem lida
@@ -205,7 +248,7 @@ def popular(sessao: Session) -> None:
             mensagem = Mensagem(
                 chamado_id=chamado.id,
                 autor_id=usuarios[email_autor].id,
-                texto=texto,
+                texto=texto.replace("{visita}", texto_visita),
                 criado_em=aberto_em + timedelta(hours=horas_depois),
             )
             sessao.add(mensagem)

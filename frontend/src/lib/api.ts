@@ -5,6 +5,8 @@ export type Prioridade = "baixa" | "media" | "alta";
 export type StatusChamado = "aberto" | "em_andamento" | "resolvido";
 export type Perfil = "cliente" | "tecnico" | "admin";
 export type Categoria = "sem_internet" | "internet_lenta" | "configuracao" | "visita" | "outro";
+export type Periodo = "manha" | "tarde";
+export type SituacaoVisita = "proposta" | "confirmada" | "recusada" | "cancelada" | "realizada";
 export type Ordenacao = "recentes" | "antigos" | "urgencia";
 
 export interface UsuarioResumo {
@@ -26,6 +28,15 @@ export interface ChamadoCriar {
   prioridade: Prioridade;
 }
 
+export interface Visita {
+  id: number;
+  data: string; // dia do calendário, ex.: 2027-01-15
+  periodo: Periodo;
+  situacao: SituacaoVisita;
+  /** O cliente informa ao confirmar. */
+  endereco: string | null;
+}
+
 export interface Chamado extends ChamadoCriar {
   id: number;
   status: StatusChamado;
@@ -35,6 +46,8 @@ export interface Chamado extends ChamadoCriar {
   nao_lidas: number;
   /** Prévia da conversa (texto encurtado). null = ninguém escreveu ainda. */
   ultima_mensagem: Mensagem | null;
+  /** A visita proposta, confirmada ou já feita. */
+  visita: Visita | null;
   criado_em: string; // ISO com fuso, ex.: 2026-12-18T13:00:00Z
   atualizado_em: string;
 }
@@ -207,6 +220,15 @@ export const api = {
     requisicao<Mensagem>(`/chamados/${id}/mensagens`, json("POST", { texto })),
   marcarLidas: (id: number, ultimaId: number) =>
     requisicao<{ nao_lidas: number }>(`/chamados/${id}/mensagens/lidas`, json("POST", { ultima_id: ultimaId })),
+
+  // Visita: o técnico propõe, o cliente confirma ou pede outra data
+  proporVisita: (id: number, data: string, periodo: Periodo) =>
+    requisicao<ChamadoDetalhe>(`/chamados/${id}/visita`, json("POST", { data, periodo })),
+  confirmarVisita: (id: number, endereco: string) =>
+    requisicao<ChamadoDetalhe>(`/chamados/${id}/visita/confirmar`, json("POST", { endereco })),
+  recusarVisita: (id: number, motivo: string) =>
+    requisicao<ChamadoDetalhe>(`/chamados/${id}/visita/recusar`, json("POST", { motivo })),
+  cancelarVisita: (id: number) => requisicao<ChamadoDetalhe>(`/chamados/${id}/visita`, json("DELETE")),
 
   // Administração
   indicadores: () => requisicao<Indicadores>("/indicadores"),

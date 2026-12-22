@@ -4,9 +4,10 @@ from sqlalchemy import DateTime, Enum, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-from app.models.enums import Categoria, Prioridade, StatusChamado
+from app.models.enums import Categoria, Prioridade, SituacaoVisita, StatusChamado
 from app.models.tempo import agora_utc
 from app.models.usuario import Usuario
+from app.models.visita import Visita
 
 _Status = Enum(StatusChamado, native_enum=False, length=20)
 
@@ -37,10 +38,20 @@ class Chamado(Base):
         cascade="all, delete-orphan",
     )
 
+    visitas: Mapped[list[Visita]] = relationship(order_by=Visita.id, cascade="all, delete-orphan")
+
     # Não é coluna: o service preenche com as mensagens que quem está logado ainda não leu.
     nao_lidas = 0
     # Também não é coluna: a mensagem mais recente da conversa (ou None).
     ultima_mensagem = None
+
+    @property
+    def visita(self) -> Visita | None:
+        """A visita que vale agora. As recusadas e canceladas são só histórico."""
+        ultima = self.visitas[-1] if self.visitas else None
+        if ultima is None or not (ultima.ativa or ultima.situacao == SituacaoVisita.realizada):
+            return None
+        return ultima
 
 
 class HistoricoStatus(Base):

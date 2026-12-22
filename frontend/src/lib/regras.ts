@@ -1,5 +1,6 @@
 import type { Chamado, StatusChamado, Usuario } from "./api";
 import { primeiroNome } from "./perfil";
+import { temVisitaMarcada, visitaAtiva } from "./visita";
 
 // Espelho das regras do back-end (app/services/chamados.py), só para a interface
 // mostrar os botões certos. Quem decide de verdade é a API: se alguém burlar a
@@ -58,6 +59,12 @@ export function situacao(chamado: Chamado, usuario: Usuario | null | undefined):
       };
     }
     if (chamado.status === "em_andamento") {
+      if (temVisitaMarcada(chamado)) {
+        return { titulo: "Sua visita está marcada", detalhe: "Até lá, vocês podem continuar conversando por aqui." };
+      }
+      if (visitaAtiva(chamado)) {
+        return { titulo: "Você precisa responder", detalhe: "Confirme a visita ou diga qual dia fica melhor." };
+      }
       return {
         titulo: tecnico ? `${primeiroNome(tecnico.nome)} está cuidando do seu chamado` : "Seu chamado está em atendimento",
         detalhe: "Responda às perguntas na conversa. Muita coisa se resolve por ali.",
@@ -77,6 +84,9 @@ export function situacao(chamado: Chamado, usuario: Usuario | null | undefined):
   }
   if (!tecnico) {
     return { titulo: "Ninguém assumiu ainda", detalhe: "Ao assumir, o chamado passa a ser seu e a conversa com o cliente abre." };
+  }
+  if (meu && temVisitaMarcada(chamado)) {
+    return { titulo: "O cliente confirmou a visita", detalhe: "Depois de atender no local, marque como resolvido." };
   }
   if (meu) {
     return chamado.status === "aberto"

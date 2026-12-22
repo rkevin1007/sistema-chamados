@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import {
+  CalendarCheck,
   CircleCheckBig,
   CircleUserRound,
   Hourglass,
@@ -21,9 +22,9 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, Suspense, useCallback, useContext, useEffect, useState } from "react";
-import type { Usuario } from "@/lib/api";
+import type { Chamado, Usuario } from "@/lib/api";
 import { ChamadosProvider, useChamados } from "@/lib/chamados";
-import { ETAPAS, etapaDe, telaDoCliente, TELAS_CLIENTE } from "@/lib/etapas";
+import { ETAPAS, type Etapa, etapaDe, telaDoCliente, TELAS_CLIENTE } from "@/lib/etapas";
 import { useAtalho, useStatusApi } from "@/lib/hooks";
 import { PERFIS } from "@/lib/perfil";
 import { SessaoProvider, useSessao, useUsuario } from "@/lib/sessao";
@@ -113,7 +114,7 @@ function Estrutura({ children }: { children: React.ReactNode }) {
           <ComRota>{(ativo) => <LinksCelular ativo={ativo} />}</ComRota>
         </Suspense>
         <button type="button" onClick={() => setContaAberta(true)} className={classeCelular(false)}>
-          {perfil === "admin" ? (
+          {perfil !== "cliente" ? (
             <>
               <Menu className="size-5.5" aria-hidden />
               Mais
@@ -152,12 +153,20 @@ type ItemMenu = {
 function useItensMenu(usuario: Usuario | null | undefined): ItemMenu[] {
   const { chamados } = useChamados();
   const lista = chamados ?? [];
-  const novas = lista.reduce((soma, c) => soma + c.nao_lidas, 0);
-  const na = (etapa: keyof typeof ETAPAS) => lista.filter((c) => etapaDe(c, usuario) === etapa).length;
+  const somarNovas = (chamados: Chamado[]) => chamados.reduce((soma, c) => soma + c.nao_lidas, 0);
+  const daEtapa = (etapa: Etapa) => lista.filter((c) => etapaDe(c, usuario) === etapa);
+  const na = (etapa: Etapa) => daEtapa(etapa).length;
   // Uma tela por etapa, na ordem em que o trabalho acontece.
   const aguardando: ItemMenu = { ...ETAPAS.aguardando, icone: Hourglass, contador: na("aguardando"), sentido: "esperando um técnico" };
-  const meus: ItemMenu = { ...ETAPAS.meus, icone: MessagesSquare, contador: na("meus"), sentido: "com você", novas };
-  const equipe: ItemMenu = { ...ETAPAS.equipe, icone: Users, contador: na("equipe"), sentido: "com outros técnicos" };
+  const meus: ItemMenu = { ...ETAPAS.meus, icone: MessagesSquare, contador: na("meus"), sentido: "com você", novas: somarNovas(daEtapa("meus")) };
+  const visitas: ItemMenu = {
+    ...ETAPAS.visitas,
+    icone: CalendarCheck,
+    contador: na("visitas"),
+    sentido: "marcadas",
+    novas: somarNovas(daEtapa("visitas")),
+  };
+  const equipe: ItemMenu = { ...ETAPAS.equipe, icone: Users, contador: na("equipe"), sentido: "com outros técnicos", noMais: true };
 
   if (usuario?.perfil === "cliente") {
     return [
@@ -166,20 +175,21 @@ function useItensMenu(usuario: Usuario | null | undefined): ItemMenu[] {
         icone: Inbox,
         contador: lista.filter((c) => c.status !== "resolvido").length,
         sentido: "em aberto",
-        novas,
+        novas: somarNovas(lista),
       },
       { ...TELAS_CLIENTE.resolvidos, icone: CircleCheckBig },
     ];
   }
   if (usuario?.perfil === "tecnico") {
-    return [aguardando, meus, equipe, { ...ETAPAS.resolvidos, icone: CircleCheckBig }];
+    return [aguardando, meus, visitas, equipe, { ...ETAPAS.resolvidos, icone: CircleCheckBig }];
   }
   if (usuario?.perfil === "admin") {
     return [
       { rotulo: "Visão geral", curto: "Visão geral", href: "/admin", icone: LayoutDashboard },
       aguardando,
       meus,
-      { ...equipe, noMais: true },
+      { ...visitas, noMais: true },
+      equipe,
       { rotulo: "Todos os chamados", curto: "Chamados", href: "/admin/chamados", icone: Table2 },
       { rotulo: "Usuários", curto: "Usuários", href: "/admin/usuarios", icone: UserCog, noMais: true },
     ];

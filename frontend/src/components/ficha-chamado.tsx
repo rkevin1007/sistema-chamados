@@ -13,6 +13,7 @@ import { useUsuario } from "@/lib/sessao";
 import { BotaoProximoPasso } from "./botao-proximo-passo";
 import { Conversa } from "./conversa";
 import { EtiquetaPrioridade } from "./icones";
+import { PainelVisita } from "./painel-visita";
 import { Pessoa } from "./pessoa";
 import { Trajeto } from "./trajeto";
 import { Botao, EstadoVazio, ErroApi, Skeleton } from "./ui";
@@ -55,7 +56,7 @@ export function FichaChamado({
   const aposMudar = useCallback(
     (atualizado: Chamado) => {
       atualizarNaLista(atualizado);
-      setAcabouDeAssumir(atualizado.status === "em_andamento" && atualizado.tecnico?.id === usuario?.id);
+      setAcabouDeAssumir(!atualizado.visita && atualizado.status === "em_andamento" && atualizado.tecnico?.id === usuario?.id);
       void carregar();
     },
     [atualizarNaLista, carregar, usuario?.id],
@@ -133,6 +134,12 @@ export function FichaChamado({
                   Passar para mim
                 </Botao>
               )}
+              <PainelVisita chamado={chamado} aoMudar={aposMudar} />
+            </div>
+          )}
+          {ehCliente && (
+            <div className="mt-5 empty:hidden">
+              <PainelVisita chamado={chamado} aoMudar={aposMudar} />
             </div>
           )}
         </section>

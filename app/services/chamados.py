@@ -13,9 +13,11 @@ from app.models import (
     Mensagem,
     Perfil,
     Prioridade,
+    SituacaoVisita,
     StatusChamado,
     Usuario,
 )
+from app.models.tempo import hoje
 from app.schemas.chamado import ChamadoCriar
 
 ROTULO_STATUS = {
@@ -46,9 +48,13 @@ ORDENACOES = {
     ),
 }
 
-# Carrega cliente e técnico junto com a lista (2 consultas extras no total),
+# Carrega cliente, técnico e visitas junto com a lista (3 consultas extras no total),
 # em vez de 1 consulta por chamado (o famoso problema "N+1").
-_COM_PESSOAS = (selectinload(Chamado.cliente), selectinload(Chamado.tecnico))
+_RELACIONADOS = (
+    selectinload(Chamado.cliente),
+    selectinload(Chamado.tecnico),
+    selectinload(Chamado.visitas),
+)
 
 
 def _registrar_historico(
@@ -153,7 +159,7 @@ def listar_chamados(
 
     total = sessao.scalar(select(func.count()).select_from(consulta.subquery())) or 0
     itens = sessao.scalars(
-        consulta.options(*_COM_PESSOAS)
+        consulta.options(*_RELACIONADOS)
         .order_by(*ORDENACOES[ordenar])
         .offset((pagina - 1) * tamanho)
         .limit(tamanho)
@@ -168,7 +174,7 @@ def buscar_chamado(sessao: Session, usuario: Usuario, chamado_id: int) -> Chamad
         select(Chamado)
         .where(Chamado.id == chamado_id)
         .options(
-            *_COM_PESSOAS,
+            *_RELACIONADOS,
             selectinload(Chamado.historico).selectinload(HistoricoStatus.usuario),
         )
         .execution_options(populate_existing=True)
@@ -202,6 +208,15 @@ def assumir_chamado(sessao: Session, usuario: Usuario, chamado_id: int) -> Chama
     return buscar_chamado(sessao, usuario, chamado_id)
 
 
+def _encerrar_visita(chamado: Chamado) -> None:
+    """Ao resolver: a visita confirmada que já teve seu dia aconteceu; a futura é cancelada."""
+    visita = chamado.visita
+    if visita is None or not visita.ativa:
+        return
+    aconteceu = visita.situacao == SituacaoVisita.confirmada and visita.data <= hoje()
+    visita.situacao = SituacaoVisita.realizada if aconteceu else SituacaoVisita.cancelada
+
+
 def atualizar_status(
     sessao: Session, usuario: Usuario, chamado_id: int, novo: StatusChamado
 ) -> Chamado:
@@ -227,6 +242,9 @@ def atualizar_status(
     # Quem inicia o atendimento de um chamado sem responsável passa a ser o responsável.
     if novo == StatusChamado.em_andamento and chamado.tecnico_id is None:
         chamado.tecnico_id = usuario.id
+
+    if novo == StatusChamado.resolvido:
+        _encerrar_visita(chamado)
 
     _registrar_historico(chamado, usuario, atual, novo)
     chamado.status = novo

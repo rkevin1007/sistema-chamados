@@ -26,7 +26,7 @@ Se a API estiver em outro endereço, crie `frontend/.env.local` com `API_URL=htt
 | --- | --- |
 | `/` e `/cadastro` | quem ainda não entrou |
 | `/cliente` (em aberto), `/cliente/resolvidos` e `/cliente/novo` | cliente |
-| `/tecnico` (aguardando), `/tecnico/atendimentos`, `/tecnico/equipe` e `/tecnico/resolvidos` | técnico e administrador |
+| `/tecnico` (aguardando), `/tecnico/atendimentos`, `/tecnico/visitas`, `/tecnico/equipe` e `/tecnico/resolvidos` | técnico e administrador |
 | `/chamados/[id]` | todos (o cliente, só os próprios) |
 | `/admin`, `/admin/chamados`, `/admin/usuarios` | administrador |
 
@@ -55,6 +55,7 @@ src/
     sessao.tsx       usuário logado
     chamados.tsx     lista compartilhada, atualizada a cada 15 s
     etapas.ts        em que etapa (e em que tela) cada chamado está, para a equipe e para o cliente
+    visita.ts        datas e situação da visita
     regras.ts        quais botões cada perfil vê
     servidor/        código que só roda no servidor (cookie e endereço da API)
 ```

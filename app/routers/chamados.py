@@ -7,8 +7,10 @@ from app.models import Prioridade, StatusChamado
 from app.schemas.chamado import AtualizarStatus, ChamadoCriar, ChamadoDetalhe, ChamadoResposta
 from app.schemas.comum import Pagina
 from app.schemas.mensagem import MarcarLidas, MensagemCriar, MensagemResposta, NaoLidas
+from app.schemas.visita import VisitaConfirmar, VisitaPropor, VisitaRecusar
 from app.services import chamados as servico
 from app.services import mensagens as conversa
+from app.services import visitas
 
 router = APIRouter(prefix="/chamados", tags=["Chamados"])
 
@@ -96,3 +98,29 @@ def enviar_mensagem(chamado_id: int, dados: MensagemCriar, sessao: SessaoDep, us
 def marcar_lidas(chamado_id: int, dados: MarcarLidas, sessao: SessaoDep, usuario: UsuarioDep):
     """O site chama ao mostrar a conversa, para zerar o aviso de mensagens novas."""
     return NaoLidas(nao_lidas=conversa.marcar_lidas(sessao, usuario, chamado_id, dados.ultima_id))
+
+
+@router.post("/{chamado_id}/visita", response_model=ChamadoDetalhe)
+def propor_visita(chamado_id: int, dados: VisitaPropor, sessao: SessaoDep, usuario: EquipeDep):
+    """O técnico responsável sugere dia e período. Se já havia uma visita, esta fica no lugar."""
+    return visitas.propor(sessao, usuario, chamado_id, dados.data, dados.periodo)
+
+
+@router.post("/{chamado_id}/visita/confirmar", response_model=ChamadoDetalhe)
+def confirmar_visita(
+    chamado_id: int, dados: VisitaConfirmar, sessao: SessaoDep, cliente: ClienteDep
+):
+    """O cliente aceita a data e informa o endereço."""
+    return visitas.confirmar(sessao, cliente, chamado_id, dados.endereco)
+
+
+@router.post("/{chamado_id}/visita/recusar", response_model=ChamadoDetalhe)
+def recusar_visita(chamado_id: int, dados: VisitaRecusar, sessao: SessaoDep, cliente: ClienteDep):
+    """O cliente pede outra data, mesmo que já tenha confirmado."""
+    return visitas.pedir_outra_data(sessao, cliente, chamado_id, dados.motivo)
+
+
+@router.delete("/{chamado_id}/visita", response_model=ChamadoDetalhe)
+def cancelar_visita(chamado_id: int, sessao: SessaoDep, usuario: EquipeDep):
+    """O técnico responsável desmarca a visita."""
+    return visitas.cancelar(sessao, usuario, chamado_id)

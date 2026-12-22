@@ -1,12 +1,14 @@
 import type { Chamado, Usuario } from "./api";
+import { temVisitaMarcada, visitaAtiva } from "./visita";
 
 // As etapas do trabalho da equipe. Cada uma tem uma tela e um item no menu lateral.
 
-export type Etapa = "aguardando" | "meus" | "equipe" | "resolvidos";
+export type Etapa = "aguardando" | "meus" | "visitas" | "equipe" | "resolvidos";
 
 export const ETAPAS: Record<Etapa, { rotulo: string; curto: string; href: string }> = {
   aguardando: { rotulo: "Aguardando", curto: "Aguardando", href: "/tecnico" },
   meus: { rotulo: "Meus atendimentos", curto: "Meus", href: "/tecnico/atendimentos" },
+  visitas: { rotulo: "Visitas", curto: "Visitas", href: "/tecnico/visitas" },
   equipe: { rotulo: "Com a equipe", curto: "Equipe", href: "/tecnico/equipe" },
   resolvidos: { rotulo: "Resolvidos", curto: "Resolvidos", href: "/tecnico/resolvidos" },
 };
@@ -15,7 +17,10 @@ export const ETAPAS: Record<Etapa, { rotulo: string; curto: string; href: string
 export function etapaDe(chamado: Chamado, usuario: Usuario | null | undefined): Etapa {
   if (chamado.status === "resolvido") return "resolvidos";
   if (!chamado.tecnico) return "aguardando";
-  return chamado.tecnico.id === usuario?.id ? "meus" : "equipe";
+  const meu = chamado.tecnico.id === usuario?.id;
+  // Cliente confirmou a visita: sai da conversa e entra na agenda (o admin vê a agenda de todos).
+  if (temVisitaMarcada(chamado) && (meu || usuario?.perfil === "admin")) return "visitas";
+  return meu ? "meus" : "equipe";
 }
 
 /** As duas telas do cliente: o que está em aberto e o que já terminou. */
@@ -33,9 +38,9 @@ export function vezDoTecnico(chamado: Chamado) {
   return !chamado.ultima_mensagem || chamado.ultima_mensagem.autor.perfil === "cliente";
 }
 
-/** O técnico escreveu por último: agora quem responde é o cliente. */
+/** O técnico escreveu por último ou propôs uma visita: agora quem responde é o cliente. */
 export function vezDoCliente(chamado: Chamado) {
-  return chamado.status === "em_andamento" && !vezDoTecnico(chamado);
+  return chamado.status === "em_andamento" && (visitaAtiva(chamado)?.situacao === "proposta" || !vezDoTecnico(chamado));
 }
 
 /**

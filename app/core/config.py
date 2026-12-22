@@ -19,6 +19,8 @@ class Configuracoes(BaseSettings):
 
     nome_app: str = "Sistema de Chamados"
     versao: str = "1.0.0"
+    # Define que dia é "hoje" ao marcar uma visita.
+    fuso_horario: str = "America/Sao_Paulo"
 
     # Banco de dados (MySQL). Cada parte separada: assim nenhum caractere
     # especial da senha (como "@") quebra a URL de conexão.

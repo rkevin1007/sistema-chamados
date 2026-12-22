@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { api, type StatusApi } from "./api";
 
-/** Executa `carregar` agora, a cada `intervalo` ms e sempre que a aba volta a ficar visível. */
-export function useAtualizacaoAutomatica(carregar: () => void, intervalo: number) {
+/**
+ * Executa `carregar` agora, a cada `intervalo` ms e sempre que a aba volta a ficar visível.
+ * Se `gatilho` mudar, executa de novo na hora.
+ */
+export function useAtualizacaoAutomatica(carregar: () => void, intervalo: number, gatilho?: string) {
   useEffect(() => {
     carregar();
     const timer = setInterval(carregar, intervalo);
@@ -16,7 +19,7 @@ export function useAtualizacaoAutomatica(carregar: () => void, intervalo: number
       clearInterval(timer);
       document.removeEventListener("visibilitychange", aoVoltar);
     };
-  }, [carregar, intervalo]);
+  }, [carregar, intervalo, gatilho]);
 }
 
 /** Saúde da API (GET /status), conferida a cada 30 s. */

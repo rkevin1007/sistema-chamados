@@ -1,9 +1,17 @@
 """Importa todos os modelos: o Alembic precisa deles registrados no Base.metadata."""
 
 from app.models.chamado import Chamado, HistoricoStatus
-from app.models.enums import Categoria, Perfil, Prioridade, StatusChamado
+from app.models.enums import (
+    Categoria,
+    Perfil,
+    Periodo,
+    Prioridade,
+    SituacaoVisita,
+    StatusChamado,
+)
 from app.models.mensagem import LeituraConversa, Mensagem
 from app.models.usuario import Usuario
+from app.models.visita import Visita
 
 __all__ = [
     "Categoria",
@@ -12,7 +20,10 @@ __all__ = [
     "LeituraConversa",
     "Mensagem",
     "Perfil",
+    "Periodo",
     "Prioridade",
+    "SituacaoVisita",
     "StatusChamado",
     "Usuario",
+    "Visita",
 ]

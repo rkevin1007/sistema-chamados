@@ -83,7 +83,8 @@ export function Conversa({
     }
   }, [chamado.id, participa, acrescentar, zerarNaoLidas]);
 
-  useAtualizacaoAutomatica(buscar, INTERVALO);
+  // Propor, confirmar ou recusar uma visita também escreve na conversa: busca logo, sem esperar.
+  useAtualizacaoAutomatica(buscar, INTERVALO, `${chamado.visita?.id} ${chamado.visita?.situacao}`);
 
   // Mensagem nova: acompanha o fim da conversa, menos se a pessoa subiu para ler o que veio antes.
   const total = mensagens?.length ?? 0;

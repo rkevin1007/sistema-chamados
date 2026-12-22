@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ChevronRight } from "lucide-react";
+import { CalendarCheck, CalendarClock, ChevronRight, MapPin } from "lucide-react";
 import Link from "next/link";
 import type { Chamado } from "@/lib/api";
 import { CATEGORIA, codigo, tempoDecorrido } from "@/lib/format";
@@ -9,6 +9,7 @@ import { useAgora } from "@/lib/hooks";
 import { primeiroNome } from "@/lib/perfil";
 import { avisoDeMensagens } from "@/lib/regras";
 import { useUsuario } from "@/lib/sessao";
+import { jaPassou, visitaAtiva, visitaCurta } from "@/lib/visita";
 import { EtiquetaPrioridade, ICONE_CATEGORIA } from "./icones";
 import { Pessoa } from "./pessoa";
 
@@ -25,6 +26,7 @@ export function CartaoChamado({
   chamada,
   destacado = false,
   mostrarPrioridade = true,
+  mostrarTecnico = false,
 }: {
   chamado: Chamado;
   href: string;
@@ -34,6 +36,8 @@ export function CartaoChamado({
   destacado?: boolean;
   /** Desligue quando o título do grupo já diz a prioridade. */
   mostrarPrioridade?: boolean;
+  /** Mostra também quem está atendendo, ao lado do cliente. */
+  mostrarTecnico?: boolean;
 }) {
   const agora = useAgora();
   const usuario = useUsuario();
@@ -96,12 +100,17 @@ export function CartaoChamado({
         )}
       </div>
 
+      <FaixaVisita chamado={chamado} />
+
       <div className="mt-auto flex min-h-10 items-center justify-between gap-3">
         <Pessoa
           usuario={souCliente ? chamado.tecnico : chamado.cliente}
           vazio="Sem técnico ainda"
           className="font-medium"
         />
+        {mostrarTecnico && chamado.tecnico && (
+          <span className="mr-auto truncate text-nota text-suave">com {primeiroNome(chamado.tecnico.nome)}</span>
+        )}
         {chamada && (
           <span aria-hidden className="flex shrink-0 items-center gap-0.5 font-semibold text-ligacao">
             {chamada}
@@ -111,6 +120,40 @@ export function CartaoChamado({
         {acao && <div className="relative shrink-0">{acao}</div>}
       </div>
     </li>
+  );
+}
+
+/** Dia, período e endereço da visita, quando há uma proposta ou marcada. */
+function FaixaVisita({ chamado }: { chamado: Chamado }) {
+  const visita = visitaAtiva(chamado);
+  if (!visita) return null;
+  const confirmada = visita.situacao === "confirmada";
+  const Icone = confirmada ? CalendarCheck : CalendarClock;
+  return (
+    <div
+      className={clsx(
+        "mb-4 rounded-xl px-3 py-2.5",
+        jaPassou(visita) ? "bg-alerta-tinta" : confirmada ? "bg-sucesso-tinta" : "bg-tinta",
+      )}
+    >
+      <p className="flex items-center gap-2 font-semibold">
+        <Icone
+          className={clsx("size-4.5 shrink-0", jaPassou(visita) ? "text-alerta" : confirmada ? "text-sucesso" : "text-ligacao")}
+          aria-hidden
+        />
+        <span className="min-w-0">
+          {!confirmada && <span className="font-medium text-texto-2">Visita proposta: </span>}
+          {confirmada && <span className="sr-only">Visita marcada: </span>}
+          {visitaCurta(visita)}
+        </span>
+      </p>
+      {visita.endereco && (
+        <p className="mt-1 flex gap-2 text-nota text-texto-2">
+          <MapPin className="mx-px mt-0.5 size-4 shrink-0" aria-hidden />
+          <span className="line-clamp-2 wrap-anywhere">{visita.endereco}</span>
+        </p>
+      )}
+    </div>
   );
 }
 

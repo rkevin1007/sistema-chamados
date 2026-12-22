@@ -8,6 +8,7 @@ import { useChamados } from "@/lib/chamados";
 import { TELAS_CLIENTE, vezDoCliente } from "@/lib/etapas";
 import { primeiroNome } from "@/lib/perfil";
 import { useUsuario } from "@/lib/sessao";
+import { temVisitaMarcada, visitaAtiva } from "@/lib/visita";
 import { EscolherMotivo } from "./problemas";
 
 /** Os chamados em aberto do cliente, separados por quem precisa agir agora. */
@@ -58,13 +59,27 @@ export function MeusChamados() {
     >
       {(abertos) => {
         const suaVez = abertos.filter(vezDoCliente);
-        const comTecnico = abertos.filter((c) => c.status === "em_andamento" && !vezDoCliente(c));
+        const propostas = suaVez.filter((c) => visitaAtiva(c)?.situacao === "proposta");
+        const responder = suaVez.filter((c) => !propostas.includes(c));
+        const doTecnico = abertos.filter((c) => c.status === "em_andamento" && !vezDoCliente(c));
+        const comVisita = doTecnico.filter(temVisitaMarcada);
+        const comTecnico = doTecnico.filter((c) => !comVisita.includes(c));
         const naFila = abertos.filter((c) => c.status === "aberto");
         return (
           <div className="space-y-9">
-            {suaVez.length > 0 && (
-              <Grupo titulo="Sua vez de responder" quantidade={suaVez.length} descricao="O técnico está esperando você.">
-                {cartoes(suaVez, "Responder", "#responder")}
+            {propostas.length > 0 && (
+              <Grupo titulo="Confirme a visita" quantidade={propostas.length} descricao="Veja se o dia é bom para você.">
+                {cartoes(propostas, "Responder")}
+              </Grupo>
+            )}
+            {responder.length > 0 && (
+              <Grupo titulo="Sua vez de responder" quantidade={responder.length} descricao="O técnico está esperando você.">
+                {cartoes(responder, "Responder", "#responder")}
+              </Grupo>
+            )}
+            {comVisita.length > 0 && (
+              <Grupo titulo="Visita marcada" quantidade={comVisita.length} descricao="Deixe alguém em casa no período combinado.">
+                {cartoes(comVisita, "Ver visita")}
               </Grupo>
             )}
             {comTecnico.length > 0 && (

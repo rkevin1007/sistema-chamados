@@ -31,6 +31,8 @@ Aqui, cada pedido vira um chamado com dono, responsável, prioridade e status. T
 | Assumir chamado | | se estiver sem técnico | qualquer um não resolvido |
 | Iniciar e resolver | | os seus | todos |
 | Conversar no chamado em atendimento | nos seus | nos seus | nos que assumir |
+| Propor visita | | nos seus | nos que assumir |
+| Confirmar visita ou pedir outra data | ✅ | | |
 | Reabrir chamado resolvido | | | ✅ |
 | Ver indicadores | | | ✅ |
 | Criar usuários, ativar e desativar | | | ✅ |
@@ -39,11 +41,13 @@ O status segue sempre o mesmo caminho: **aguardando → em atendimento → resol
 
 Quando o técnico assume, abre uma conversa entre ele e o cliente dentro do próprio chamado. Muita coisa, como configurar o Wi-Fi, se resolve ali. O motivo escolhido pelo cliente ao abrir o chamado indica ao técnico por onde começar.
 
-O técnico tem uma tela para cada etapa: **Aguardando** (por prioridade), **Meus atendimentos** (separados entre "sua vez de responder" e "esperando o cliente"), **Com a equipe** e **Resolvidos**.
+Quando a conversa não basta, o técnico propõe uma visita, com dia e período. O cliente confirma e informa o endereço, ou pede outra data. Cada passo também aparece na conversa.
 
-O cliente vê **Meus chamados** (separados entre "sua vez de responder", "com o técnico" e "na fila") e **Resolvidos**. Para abrir um chamado, ele escolhe o motivo e depois conta o problema.
+O técnico tem uma tela para cada etapa: **Aguardando** (por prioridade), **Meus atendimentos** (separados entre "sua vez de responder" e "esperando o cliente"), **Visitas** (a agenda, por dia, com o endereço), **Com a equipe** e **Resolvidos**.
 
-O administrador começa pela **Visão geral** (os números do dia, quem precisa de um técnico e a carga da equipe) e também tem **Todos os chamados** e **Usuários**.
+O cliente vê **Meus chamados** (separados entre "confirme a visita", "sua vez de responder", "visita marcada", "com o técnico" e "na fila") e **Resolvidos**. Para abrir um chamado, ele escolhe o motivo e depois conta o problema.
+
+O administrador começa pela **Visão geral** (os números do dia, quem precisa de um técnico e a carga da equipe) e também tem **Visitas** (a agenda da equipe toda), **Todos os chamados** e **Usuários**.
 
 O site também tem busca rápida (`Ctrl K`), filtros, exportação para CSV, tema claro e escuro e versão para celular.
 
@@ -144,6 +148,7 @@ erDiagram
     usuarios ||--o{ mensagens : "escreve (autor_id)"
     chamados ||--o{ leituras_conversa : "tem"
     usuarios ||--o{ leituras_conversa : "leu até"
+    chamados ||--o{ visitas : "tem"
 
     usuarios {
         int id PK
@@ -186,6 +191,16 @@ erDiagram
         int usuario_id PK,FK
         int ultima_lida_id "o que vem depois é não lido"
     }
+    visitas {
+        int id PK
+        int chamado_id FK
+        date data
+        varchar periodo "manha, tarde"
+        varchar situacao "proposta, confirmada, recusada, cancelada, realizada"
+        varchar endereco "o cliente informa ao confirmar"
+        datetime criado_em
+        datetime atualizado_em
+    }
 ```
 
 ### Pastas
@@ -219,6 +234,10 @@ frontend/      site em Next.js (tem README próprio)
 | `GET /chamados/{id}/mensagens?depois_de=` | Mensagens da conversa, ou só as novas | quem vê o chamado |
 | `POST /chamados/{id}/mensagens` | Envia uma mensagem | cliente dono, técnico responsável |
 | `POST /chamados/{id}/mensagens/lidas` | Marca a conversa como lida | quem vê o chamado |
+| `POST /chamados/{id}/visita` | Propõe uma visita (ou muda a data) | técnico responsável |
+| `POST /chamados/{id}/visita/confirmar` | Confirma e informa o endereço | cliente dono |
+| `POST /chamados/{id}/visita/recusar` | Pede outra data | cliente dono |
+| `DELETE /chamados/{id}/visita` | Cancela a visita | técnico responsável |
 | `GET /usuarios` | Lista usuários | admin |
 | `POST /usuarios` | Cria usuário de qualquer perfil | admin |
 | `PATCH /usuarios/{id}` | Edita, ativa ou desativa | admin |
@@ -239,14 +258,14 @@ Os erros seguem sempre o formato `{"detail": "mensagem"}`:
 ## Testes
 
 ```powershell
-pytest                  # 74 testes da API, em um banco SQLite na memória
+pytest                  # testes da API, em um banco SQLite na memória
 ruff check .            # qualidade do código
 ruff format --check .   # formatação
 ```
 
 No front, dentro de `frontend/`: `npm run lint` e `npm run build`.
 
-Os testes cobrem login, permissões de cada perfil, criação e busca de chamados, transições de status, conversa e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
+Os testes cobrem login, permissões de cada perfil, criação e busca de chamados, transições de status, conversa, visitas e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
 
 ## Decisões técnicas
 
@@ -260,6 +279,7 @@ Os testes cobrem login, permissões de cada perfil, criação e busca de chamado
 - **Alembic em vez de `create_all`.** Cada mudança no banco vira um arquivo versionado, que pode ser aplicado e desfeito.
 - **Indicadores com `GROUP BY`.** As contagens são feitas pelo MySQL, em poucas consultas, e não trazendo todos os chamados para o Python.
 - **Conversa por consulta periódica, sem WebSocket.** Com a conversa aberta, o site pede só as mensagens novas a cada 4 segundos. É simples e passa pelo mesmo caminho seguro das outras chamadas. Com muita gente conversando ao mesmo tempo, o próximo passo seria WebSocket.
+- **Visita em tabela própria, sem criar um novo status.** O chamado continua "em atendimento" enquanto a visita vai de proposta a confirmada. Remarcar cria outra linha, então o histórico das datas não se perde.
 
 ## Limitações e próximos passos
 
@@ -267,5 +287,4 @@ Os testes cobrem login, permissões de cada perfil, criação e busca de chamado
 - Sair apaga o cookie, mas o token em si vale até vencer (8 horas). Uma lista de tokens revogados resolveria.
 - Ainda não há limite de tentativas de login, recuperação de senha nem envio de fotos na conversa.
 - As mensagens novas só aparecem com o site aberto: não há aviso por e-mail ou WhatsApp.
-- A visita técnica ainda é combinada por texto. O próximo passo é o agendamento, com confirmação do cliente.
 - O front não tem testes automatizados de tela.

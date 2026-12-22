@@ -49,7 +49,7 @@ export const CATEGORIA: Record<Categoria, { rotulo: string; dica: string }> = {
     rotulo: "Ajuda para configurar",
     dica: "Costuma se resolver só pela conversa, com o passo a passo.",
   },
-  visita: { rotulo: "Visita técnica", dica: "Use a conversa para entender o serviço e combinar o melhor dia." },
+  visita: { rotulo: "Visita técnica", dica: "Entenda o serviço pela conversa e depois use “Propor visita”." },
   outro: { rotulo: "Outro assunto", dica: "Use a conversa para entender melhor o pedido." },
 };
 

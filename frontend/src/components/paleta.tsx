@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import {
+  CalendarCheck,
   CircleCheckBig,
   Hash,
   Hourglass,
@@ -89,6 +90,7 @@ export function Paleta({ aoFechar }: { aoFechar: () => void }) {
     { id: "meus-resolvidos", grupo: "Ações", rotulo: "Ir para Resolvidos", icone: <CircleCheckBig className="size-4" />, perfis: ["cliente"], executar: () => ir("/cliente/resolvidos") },
     { id: "aguardando", grupo: "Ações", rotulo: "Ir para Aguardando", icone: <Hourglass className="size-4" />, perfis: ["tecnico", "admin"], executar: () => ir(ETAPAS.aguardando.href) },
     { id: "atendimentos", grupo: "Ações", rotulo: "Ir para Meus atendimentos", icone: <MessagesSquare className="size-4" />, perfis: ["tecnico", "admin"], executar: () => ir(ETAPAS.meus.href) },
+    { id: "visitas", grupo: "Ações", rotulo: "Ir para Visitas", icone: <CalendarCheck className="size-4" />, perfis: ["tecnico", "admin"], executar: () => ir(ETAPAS.visitas.href) },
     { id: "equipe", grupo: "Ações", rotulo: "Ir para Com a equipe", icone: <Users className="size-4" />, perfis: ["tecnico", "admin"], executar: () => ir(ETAPAS.equipe.href) },
     { id: "resolvidos", grupo: "Ações", rotulo: "Ir para Resolvidos", icone: <CircleCheckBig className="size-4" />, perfis: ["tecnico"], executar: () => ir(ETAPAS.resolvidos.href) },
     { id: "visao", grupo: "Ações", rotulo: "Ir para Visão geral", icone: <LayoutDashboard className="size-4" />, perfis: ["admin"], executar: () => ir("/admin") },

@@ -4,6 +4,7 @@ from app.models.enums import Categoria, Prioridade, StatusChamado
 from app.schemas.comum import DataHoraUTC
 from app.schemas.mensagem import UltimaMensagem
 from app.schemas.usuario import UsuarioResumo
+from app.schemas.visita import VisitaResposta
 
 
 class ChamadoCriar(BaseModel):
@@ -32,6 +33,7 @@ class ChamadoResposta(BaseModel):
     tecnico: UsuarioResumo | None
     nao_lidas: int = Field(description="Mensagens da conversa que você ainda não leu")
     ultima_mensagem: UltimaMensagem | None = Field(description="Prévia da conversa")
+    visita: VisitaResposta | None = Field(description="A visita proposta, confirmada ou feita")
     criado_em: DataHoraUTC
     atualizado_em: DataHoraUTC
 
