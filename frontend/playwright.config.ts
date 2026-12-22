@@ -28,7 +28,7 @@ export default defineConfig({
     channel: CI ? undefined : "chrome",
   },
   projects: [
-    { name: "computador", use: { ...devices["Desktop Chrome"], channel: CI ? undefined : "chrome" } },
+    { name: "computador", testIgnore: /celular\.spec\.ts/, use: { ...devices["Desktop Chrome"], channel: CI ? undefined : "chrome" } },
     {
       name: "celular",
       testMatch: /celular\.spec\.ts/,

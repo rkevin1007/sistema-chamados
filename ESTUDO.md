@@ -263,11 +263,13 @@ O site parece instantâneo. Só vale para ações que quase sempre dão certo e 
 
 ### Testes automatizados
 
-*Arquivos: `tests/`*
+*Arquivos: `tests/` e `frontend/e2e/`*
 
 Cada teste monta uma situação, faz um pedido e confere o resultado. O pytest prepara o cenário com **fixtures** (funções em `conftest.py`): se o teste pede `tecnico`, recebe um técnico já criado e logado.
 
 No computador os testes usam SQLite na memória, que é rápido. Na CI usam MySQL, igual ao banco real. Isso importa: os dois têm diferenças, e o problema do `downgrade` só aparecia no MySQL.
+
+**Testes de tela** (`frontend/e2e/`) usam o site como uma pessoa usaria: o Playwright abre um Chrome, clica e lê o que aparece. Pegam o que o teste da API não vê, como um botão que sumiu. São mais lentos, então cobrem os caminhos principais, e cada regra continua testada na API. Rode `npx playwright test --ui` para assistir passo a passo.
 
 ### Docker
 
@@ -318,7 +320,7 @@ As respostas são curtas de propósito. Treine dizer com suas palavras e tenha s
 *Responda com a sua experiência.* Uma opção é o login: decidir onde guardar o token e fazer o Next repassá-lo para a API. Outra é a migração que funcionava em teoria e falhou ao ser desfeita no MySQL.
 
 **3. O que você melhoraria?**
-Trataria dois técnicos assumindo o mesmo chamado no mesmo instante, travando a linha no banco. Também colocaria limite de tentativas de login e testes de tela.
+Trocaria a consulta periódica da conversa por WebSocket, para muita gente conversar ao mesmo tempo. Também levaria as fotos para um serviço de arquivos, como o S3, se o volume crescesse.
 
 **4. Você usou IA para fazer?**
 *Seja sincero.* Por exemplo: "Usei como apoio para escrever e revisar, e estudei cada parte para entender as decisões." Depois mostre que entende: ofereça explicar qualquer arquivo.
@@ -392,7 +394,7 @@ Para versionar o banco junto com o código. Qualquer pessoa roda `alembic upgrad
 Mudar a tela antes de a API responder e desfazer se ela recusar. Usei ao assumir e mudar o status. Não usaria numa ação crítica, como um pagamento.
 
 **25. Como você garante que o código funciona?**
-Os testes da API cobrem login, permissões, transições, a conversa e as visitas, inclusive os casos que devem falhar. O GitHub Actions roda os testes num MySQL real, junto com lint e build, a cada push. E o Docker garante que o ambiente é o mesmo em qualquer computador.
+Os testes da API cobrem login, permissões, transições, a conversa e as visitas, inclusive os casos que devem falhar. Os testes de tela abrem um navegador e fazem o caminho completo, do pedido à solução. O GitHub Actions roda tudo a cada push, com MySQL real. E o Docker garante que o ambiente é o mesmo em qualquer computador.
 
 ## 7. Exercícios
 

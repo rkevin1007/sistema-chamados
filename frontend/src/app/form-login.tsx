@@ -32,7 +32,7 @@ export function FormLogin() {
       const { usuario } = await api.login(emailLogin, senhaLogin);
       // Só segue o "proximo" se for um caminho interno (evita redirecionar para outro site).
       const destino =
-        proximo?.startsWith("/") && !proximo.startsWith("//") ? proximo : PERFIS[usuario.perfil].inicio;
+        proximo && /^\/(?![\\/])/.test(proximo) ? proximo : PERFIS[usuario.perfil].inicio;
       router.replace(destino);
       router.refresh();
     } catch (e) {

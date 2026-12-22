@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 
 // Peças usadas por todos os testes de tela.
 
@@ -16,7 +16,7 @@ const unico = () => `${Date.now().toString(36)}${process.pid.toString(36)}${cont
 
 /** Abre uma janela separada (cookies próprios) e entra sem passar pela tela de login. */
 export async function entrar(browser: Browser, email: string, senha = SENHA): Promise<Page> {
-  const contexto = await browser.newContext();
+  const contexto = await browser.newContext(test.info().project.use);
   const pagina = await contexto.newPage();
   const resposta = await pagina.request.post("/api/auth/login", { headers: ORIGEM, data: { email, senha } });
   expect(resposta.ok(), await resposta.text()).toBeTruthy();
@@ -32,7 +32,7 @@ export async function chamar<T = { id: number }>(pagina: Page, caminho: string, 
 
 /** Uma conta de cliente nova, já logada, para o teste não depender dos chamados do seed. */
 export async function clienteNovo(browser: Browser, nome = "Paula Teste") {
-  const pagina = await (await browser.newContext()).newPage();
+  const pagina = await (await browser.newContext(test.info().project.use)).newPage();
   const email = `${unico()}@teste.com`;
   const resposta = await pagina.request.post("/api/auth/registrar", { headers: ORIGEM, data: { nome, email, senha: SENHA } });
   expect(resposta.ok(), await resposta.text()).toBeTruthy();

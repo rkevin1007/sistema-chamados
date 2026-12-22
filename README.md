@@ -285,9 +285,16 @@ ruff check .            # qualidade do código
 ruff format --check .   # formatação
 ```
 
-No front, dentro de `frontend/`: `npm run lint` e `npm run build`.
+No front, dentro de `frontend/`:
 
-Os testes cobrem login, senhas, permissões de cada perfil, criação e busca de chamados, transições de status, conversa, fotos, visitas e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
+```powershell
+npm run lint
+npm run test:telas      # gera o site e usa um Chrome de verdade para testar as telas
+```
+
+Os testes de tela sobem uma API e um site só para eles, com banco temporário. Um cliente, um técnico e um admin usam o sistema em janelas separadas: abrem chamado, conversam, mandam foto, combinam visita e recuperam a senha. Também conferem se tudo cabe na tela do celular.
+
+Os testes da API cobrem login, senhas, permissões de cada perfil, criação e busca de chamados, transições de status, conversa, fotos, visitas, avisos, limites e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
 
 ## Decisões técnicas
 
@@ -316,4 +323,3 @@ Os testes cobrem login, senhas, permissões de cada perfil, criação e busca de
 - O limite de tentativas é por e-mail. Contra quem testa uma senha comum em milhares de contas, o lugar certo é o servidor na frente do site (Nginx, Cloudflare), que enxerga o IP.
 - Os avisos saem só por e-mail. Pelo WhatsApp seria preciso uma conta comercial aprovada e paga na Meta.
 - Quem confere as mensagens não lidas é uma thread da própria API. Com mais de uma cópia da API no ar, essa parte precisaria ir para um serviço separado, para não avisar em dobro.
-- O front não tem testes automatizados de tela.
