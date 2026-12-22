@@ -86,6 +86,7 @@ export function Paleta({ aoFechar }: { aoFechar: () => void }) {
   const acoes: (Item & { perfis: string[] })[] = [
     { id: "novo", grupo: "Ações", rotulo: "Abrir novo chamado", icone: <Plus className="size-4" />, detalhe: "N", perfis: ["cliente"], executar: () => ir("/cliente/novo") },
     { id: "meus", grupo: "Ações", rotulo: "Ir para Meus chamados", icone: <Inbox className="size-4" />, perfis: ["cliente"], executar: () => ir("/cliente") },
+    { id: "meus-resolvidos", grupo: "Ações", rotulo: "Ir para Resolvidos", icone: <CircleCheckBig className="size-4" />, perfis: ["cliente"], executar: () => ir("/cliente/resolvidos") },
     { id: "aguardando", grupo: "Ações", rotulo: "Ir para Aguardando", icone: <Hourglass className="size-4" />, perfis: ["tecnico", "admin"], executar: () => ir(ETAPAS.aguardando.href) },
     { id: "atendimentos", grupo: "Ações", rotulo: "Ir para Meus atendimentos", icone: <MessagesSquare className="size-4" />, perfis: ["tecnico", "admin"], executar: () => ir(ETAPAS.meus.href) },
     { id: "equipe", grupo: "Ações", rotulo: "Ir para Com a equipe", icone: <Users className="size-4" />, perfis: ["tecnico", "admin"], executar: () => ir(ETAPAS.equipe.href) },

@@ -23,7 +23,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, Suspense, useCallback, useContext, useEffect, useState } from "react";
 import type { Usuario } from "@/lib/api";
 import { ChamadosProvider, useChamados } from "@/lib/chamados";
-import { ETAPAS, etapaDe } from "@/lib/etapas";
+import { ETAPAS, etapaDe, telaDoCliente, TELAS_CLIENTE } from "@/lib/etapas";
 import { useAtalho, useStatusApi } from "@/lib/hooks";
 import { PERFIS } from "@/lib/perfil";
 import { SessaoProvider, useSessao, useUsuario } from "@/lib/sessao";
@@ -162,14 +162,13 @@ function useItensMenu(usuario: Usuario | null | undefined): ItemMenu[] {
   if (usuario?.perfil === "cliente") {
     return [
       {
-        rotulo: "Meus chamados",
-        curto: "Chamados",
-        href: "/cliente",
+        ...TELAS_CLIENTE.abertos,
         icone: Inbox,
         contador: lista.filter((c) => c.status !== "resolvido").length,
         sentido: "em aberto",
         novas,
       },
+      { ...TELAS_CLIENTE.resolvidos, icone: CircleCheckBig },
     ];
   }
   if (usuario?.perfil === "tecnico") {
@@ -202,9 +201,9 @@ function useItemAtivo(caminho: string | null) {
   const { chamados } = useChamados();
   const id = caminho?.match(/^\/chamados\/(\d+)$/)?.[1];
   if (!id) return caminho;
-  if (usuario?.perfil === "cliente") return "/cliente";
-  if (usuario?.perfil !== "tecnico") return null;
   const chamado = chamados?.find((c) => c.id === Number(id));
+  if (usuario?.perfil === "cliente") return telaDoCliente(chamado).href;
+  if (usuario?.perfil !== "tecnico") return null;
   return chamado ? ETAPAS[etapaDe(chamado, usuario)].href : null;
 }
 

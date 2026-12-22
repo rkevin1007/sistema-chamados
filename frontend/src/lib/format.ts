@@ -85,6 +85,13 @@ export function formatarHora(iso: string) {
   return formatoHora.format(Date.parse(iso));
 }
 
+const formatoDiaCurto = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric" });
+
+/** "20 de dez de 2026". */
+export function formatarDiaCurto(iso: string) {
+  return formatoDiaCurto.format(Date.parse(iso)).replaceAll(".", "");
+}
+
 /** "Hoje", "Ontem" ou "20 de dezembro". */
 export function formatarDia(iso: string) {
   const data = new Date(iso);

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { CampoBusca, Escolha, FiltroPrioridade } from "@/components/filtros";
-import { EtiquetaPrioridade, EtiquetaStatus } from "@/components/icones";
+import { EtiquetaPrioridade, EtiquetaStatus, ICONE_CATEGORIA } from "@/components/icones";
 import { Paginacao } from "@/components/paginacao";
 import { useToast } from "@/components/toast";
 import { Abas, Botao, CabecalhoPagina, ErroApi, EstadoVazio, Folha, Pagina, Skeleton } from "@/components/ui";
@@ -155,7 +155,7 @@ function Tabela({
   const filtrando = status !== "todos" || prioridade !== "todas" || buscaAtrasada !== "";
 
   return (
-    <Pagina>
+    <Pagina className="max-w-[92rem]!">
       <CabecalhoPagina
         titulo="Todos os chamados"
         descricao="Pesquise em todo o histórico e exporte o resultado para o Excel."
@@ -226,14 +226,17 @@ function Tabela({
             <ul className="divide-y divide-linha md:hidden">
               {resultado.itens.map((c) => (
                 <li key={c.id}>
-                  <Link href={`/chamados/${c.id}`} className="block px-4 py-3.5 -outline-offset-2">
-                    <span className="block font-semibold wrap-anywhere">{c.titulo}</span>
-                    <span className="mt-0.5 block text-nota text-suave">
-                      {codigo(c.id)}, {c.cliente.nome}, {formatarData(c.criado_em)}
-                    </span>
-                    <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <EtiquetaStatus status={c.status} />
-                      <EtiquetaPrioridade prioridade={c.prioridade} />
+                  <Link href={`/chamados/${c.id}`} className="flex gap-3.5 px-4 py-4 -outline-offset-2">
+                    <IconeChamado chamado={c} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold wrap-anywhere">{c.titulo}</span>
+                      <span className="mt-0.5 block text-nota text-suave">
+                        {codigo(c.id)}, {c.cliente.nome}, {formatarData(c.criado_em)}
+                      </span>
+                      <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <EtiquetaStatus status={c.status} />
+                        <EtiquetaPrioridade prioridade={c.prioridade} />
+                      </span>
                     </span>
                   </Link>
                 </li>
@@ -246,14 +249,17 @@ function Tabela({
                   <th scope="col" className="py-3 pr-3 pl-5 font-semibold">
                     Chamado
                   </th>
+                  <th scope="col" className="w-40 px-3 py-3 font-semibold max-xl:hidden 2xl:w-52">
+                    Cliente
+                  </th>
+                  <th scope="col" className="w-32 px-3 py-3 font-semibold max-lg:hidden xl:w-40 2xl:w-52">
+                    Técnico
+                  </th>
                   <th scope="col" className="w-40 px-3 py-3 font-semibold">
                     Situação
                   </th>
-                  <th scope="col" className="w-32 px-3 py-3 font-semibold">
+                  <th scope="col" className="w-28 px-3 py-3 font-semibold xl:w-32">
                     Prioridade
-                  </th>
-                  <th scope="col" className="w-36 px-3 py-3 font-semibold max-lg:hidden xl:w-44">
-                    Técnico
                   </th>
                   <th scope="col" className="w-36 py-3 pr-5 pl-3 font-semibold max-xl:hidden">
                     Aberto em
@@ -268,26 +274,33 @@ function Tabela({
                     onClick={() => router.push(`/chamados/${c.id}`)}
                     className="cursor-pointer transition-colors hover:bg-hover"
                   >
-                    <td className="max-w-0 py-3 pr-3 pl-5">
-                      <Link
-                        href={`/chamados/${c.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="block truncate font-semibold"
-                      >
-                        {c.titulo}
-                      </Link>
-                      <span className="block truncate text-nota text-suave">
-                        {codigo(c.id)}, {c.cliente.nome}
-                      </span>
+                    <td className="max-w-0 py-3.5 pr-3 pl-5">
+                      <div className="flex items-center gap-3.5">
+                        <IconeChamado chamado={c} />
+                        <div className="min-w-0">
+                          <Link
+                            href={`/chamados/${c.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="block truncate font-semibold"
+                          >
+                            {c.titulo}
+                          </Link>
+                          <span className="block truncate text-nota text-suave">
+                            {codigo(c.id)}, <span className="xl:hidden">{c.cliente.nome}</span>
+                            <span className="max-xl:hidden">{CATEGORIA[c.categoria].rotulo.toLowerCase()}</span>
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="max-w-0 truncate px-3 py-3 max-xl:hidden">{c.cliente.nome}</td>
+                    <td className="max-w-0 truncate px-3 py-3 max-lg:hidden">
+                      {c.tecnico?.nome ?? <span className="text-suave">Sem técnico</span>}
                     </td>
                     <td className="px-3 py-3">
                       <EtiquetaStatus status={c.status} />
                     </td>
                     <td className="px-3 py-3">
                       <EtiquetaPrioridade prioridade={c.prioridade} curta />
-                    </td>
-                    <td className="max-w-0 truncate px-3 py-3 max-lg:hidden">
-                      {c.tecnico?.nome ?? <span className="text-suave">Sem técnico</span>}
                     </td>
                     <td className="py-3 pr-5 pl-3 whitespace-nowrap text-texto-2 max-xl:hidden">
                       {formatarData(c.criado_em)}
@@ -311,5 +324,22 @@ function Tabela({
         )}
       </div>
     </Pagina>
+  );
+}
+
+/** O motivo no quadrado dos cartões. Resolvido fica verde; urgente em aberto, laranja. */
+function IconeChamado({ chamado }: { chamado: Chamado }) {
+  const Icone = ICONE_CATEGORIA[chamado.categoria];
+  const urgente = chamado.prioridade === "alta" && chamado.status !== "resolvido";
+  return (
+    <span
+      aria-hidden
+      className={clsx(
+        "flex size-10 shrink-0 items-center justify-center rounded-xl",
+        chamado.status === "resolvido" ? "bg-sucesso-tinta text-sucesso" : urgente ? "bg-alerta-tinta text-alerta" : "bg-tinta text-ligacao",
+      )}
+    >
+      <Icone className="size-5" />
+    </span>
   );
 }

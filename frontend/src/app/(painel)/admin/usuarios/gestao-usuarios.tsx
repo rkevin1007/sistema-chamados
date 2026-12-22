@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { SearchX, UserPlus, Users } from "lucide-react";
+import { House, SearchX, ShieldCheck, UserPlus, Users, Wrench, type LucideIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import { CampoSenha } from "@/components/campo-senha";
 import { CampoBusca } from "@/components/filtros";
@@ -22,7 +22,7 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { api, ApiError, type Pagina as PaginaApi, type Perfil, type Usuario } from "@/lib/api";
-import { formatarData } from "@/lib/format";
+import { formatarDiaCurto } from "@/lib/format";
 import { useAtrasado, useCarregar } from "@/lib/hooks";
 import { PERFIS } from "@/lib/perfil";
 import { useUsuario } from "@/lib/sessao";
@@ -106,7 +106,7 @@ export function GestaoUsuarios() {
   }
 
   return (
-    <Pagina>
+    <Pagina className="max-w-[92rem]!">
       <CabecalhoPagina
         titulo="Usuários"
         descricao="Clientes criam a própria conta. Técnicos e administradores são criados aqui."
@@ -153,32 +153,13 @@ export function GestaoUsuarios() {
             />
           </Folha>
         ) : (
-          <Folha className={clsx("overflow-hidden transition-opacity", carregando && "opacity-60")}>
-            <ul className="divide-y divide-linha">
+          <div className={clsx("transition-opacity", carregando && "opacity-60")}>
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-4">
               {resultado.itens.map((u) => (
-                <li key={u.id} className="flex items-center gap-3.5 px-4 py-3 sm:px-5">
-                  <Avatar nome={u.nome} tamanho="lg" className={u.ativo ? undefined : "bg-hover text-suave"} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">
-                      {u.nome}
-                      {u.id === eu?.id && <span className="font-medium text-suave"> (você)</span>}
-                    </p>
-                    <p className="truncate text-nota text-suave">
-                      <span className="sm:hidden">{PERFIS[u.perfil].rotulo}, </span>
-                      {u.email}
-                    </p>
-                  </div>
-                  <p className="w-32 max-sm:hidden">{PERFIS[u.perfil].rotulo}</p>
-                  <p className="w-44 text-suave max-lg:hidden">Desde {formatarData(u.criado_em)}</p>
-                  <div className="flex w-36 justify-end max-sm:w-auto">
-                    {u.id !== eu?.id && (
-                      <Interruptor ligado={u.ativo} nome={u.nome} aoMudar={() => void definirAtivo(u, !u.ativo)} />
-                    )}
-                  </div>
-                </li>
+                <CartaoUsuario key={u.id} usuario={u} souEu={u.id === eu?.id} aoMudar={() => void definirAtivo(u, !u.ativo)} />
               ))}
             </ul>
-            <div className="border-t border-linha">
+            <div className="-mx-5 mt-2">
               <Paginacao
                 pagina={resultado.pagina}
                 paginas={resultado.paginas}
@@ -188,7 +169,7 @@ export function GestaoUsuarios() {
                 rotulo={["usuário", "usuários"]}
               />
             </div>
-          </Folha>
+          </div>
         )}
       </div>
 
@@ -206,6 +187,40 @@ export function GestaoUsuarios() {
   );
 }
 
+const ICONE_PERFIL: Record<Perfil, LucideIcon> = { cliente: House, tecnico: Wrench, admin: ShieldCheck };
+
+/** Uma pessoa: quem é, o que faz no sistema e se pode entrar. */
+function CartaoUsuario({ usuario, souEu, aoMudar }: { usuario: Usuario; souEu: boolean; aoMudar: () => void }) {
+  const Icone = ICONE_PERFIL[usuario.perfil];
+  return (
+    <li className="flex flex-col rounded-2xl bg-folha p-5 pb-3">
+      <div className="flex items-center gap-3.5">
+        <Avatar nome={usuario.nome} tamanho="lg" className={usuario.ativo ? undefined : "bg-hover text-suave"} />
+        <div className="min-w-0 flex-1">
+          <p className={clsx("truncate font-bold", !usuario.ativo && "text-suave")} title={usuario.nome}>
+            {usuario.nome}
+          </p>
+          <p className="truncate text-nota text-suave" title={usuario.email}>
+            {usuario.email}
+          </p>
+        </div>
+      </div>
+      <p className="mt-4 flex items-center gap-2 text-nota text-suave">
+        <Icone className="size-4 text-ligacao" aria-hidden />
+        <span className="font-semibold text-texto-2">{PERFIS[usuario.perfil].rotulo}</span>
+        desde {formatarDiaCurto(usuario.criado_em)}
+      </p>
+      <div className="mt-3 flex min-h-11 items-center border-t border-linha pt-2">
+        {souEu ? (
+          <p className="flex h-11 items-center text-nota text-suave">Esta é a sua conta.</p>
+        ) : (
+          <Interruptor ligado={usuario.ativo} nome={usuario.nome} aoMudar={aoMudar} />
+        )}
+      </div>
+    </li>
+  );
+}
+
 /** Liga e desliga o acesso da pessoa ao sistema. */
 function Interruptor({ ligado, nome, aoMudar }: { ligado: boolean; nome: string; aoMudar: () => void }) {
   return (
@@ -215,9 +230,9 @@ function Interruptor({ ligado, nome, aoMudar }: { ligado: boolean; nome: string;
       aria-checked={ligado}
       aria-label={`Acesso de ${nome}`}
       onClick={aoMudar}
-      className="flex h-11 items-center gap-2.5 rounded-lg px-2 text-nota font-semibold whitespace-nowrap"
+      className="flex h-11 w-full items-center justify-between gap-2.5 rounded-lg text-nota font-semibold whitespace-nowrap"
     >
-      <span className={clsx("max-sm:sr-only", !ligado && "text-suave")}>{ligado ? "Com acesso" : "Sem acesso"}</span>
+      <span className={clsx(!ligado && "text-suave")}>{ligado ? "Pode entrar no sistema" : "Sem acesso ao sistema"}</span>
       <span
         className={clsx(
           "h-6 w-10 shrink-0 rounded-full p-0.5 transition-colors duration-200",

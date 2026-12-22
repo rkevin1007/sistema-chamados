@@ -13,8 +13,9 @@ import { EtiquetaPrioridade, ICONE_CATEGORIA } from "./icones";
 import { Pessoa } from "./pessoa";
 
 /**
- * Cartão de um chamado nas telas da equipe. A ordem é sempre a mesma:
+ * Cartão de um chamado, igual para a equipe e para o cliente. A ordem é sempre a mesma:
  * motivo e tempo, título, o que foi dito por último e, embaixo, a pessoa e a ação.
+ * A pessoa é sempre a do outro lado: a equipe vê o cliente, e o cliente vê o técnico.
  * O cartão inteiro é clicável; um botão passado em `acao` funciona por cima dele.
  */
 export function CartaoChamado({
@@ -39,6 +40,7 @@ export function CartaoChamado({
   const Icone = ICONE_CATEGORIA[chamado.categoria];
   const ultima = chamado.ultima_mensagem;
   const novas = avisoDeMensagens(chamado.nao_lidas);
+  const souCliente = usuario?.perfil === "cliente";
 
   return (
     <li
@@ -65,7 +67,7 @@ export function CartaoChamado({
             {codigo(chamado.id)}, {tempoDecorrido(ultima?.criado_em ?? chamado.criado_em, agora)}
           </p>
         </div>
-        {mostrarPrioridade && <EtiquetaPrioridade prioridade={chamado.prioridade} curta className="self-start" />}
+        {mostrarPrioridade && !souCliente && <EtiquetaPrioridade prioridade={chamado.prioridade} curta className="self-start" />}
       </div>
 
       <h3 className="mt-4 line-clamp-2 text-sub font-bold wrap-anywhere">
@@ -95,7 +97,11 @@ export function CartaoChamado({
       </div>
 
       <div className="mt-auto flex min-h-10 items-center justify-between gap-3">
-        <Pessoa usuario={chamado.cliente} className="font-medium" />
+        <Pessoa
+          usuario={souCliente ? chamado.tecnico : chamado.cliente}
+          vazio="Sem técnico ainda"
+          className="font-medium"
+        />
         {chamada && (
           <span aria-hidden className="flex shrink-0 items-center gap-0.5 font-semibold text-ligacao">
             {chamada}

@@ -1,27 +1,24 @@
 "use client";
 
-import clsx from "clsx";
-import { Archive, CircleCheck } from "lucide-react";
-import Link from "next/link";
+import { Archive } from "lucide-react";
 import { useState } from "react";
-import { Abas, Folha } from "@/components/ui";
-import type { Chamado } from "@/lib/api";
-import { useChamados } from "@/lib/chamados";
-import { linkDaEtapa } from "@/lib/etapas";
-import { CATEGORIA, codigo, formatarDia, formatarHora } from "@/lib/format";
+import { ListaPorDia } from "@/components/lista-por-dia";
+import { TelaChamados } from "@/components/tela-chamados";
+import { Abas } from "@/components/ui";
+import { ETAPAS, linkDaEtapa } from "@/lib/etapas";
 import { useUsuario } from "@/lib/sessao";
-import { TelaEtapa } from "../tela-etapa";
 
 type Quem = "meus" | "todos";
 
-/** O que já terminou, por dia. É consulta, então são linhas compactas em vez de cartões. */
+/** O que já terminou, por dia, com a opção de ver só os próprios ou os da equipe toda. */
 export function Resolvidos() {
   const usuario = useUsuario();
   const [quem, setQuem] = useState<Quem>("meus");
 
   return (
-    <TelaEtapa
-      etapa="resolvidos"
+    <TelaChamados
+      titulo={ETAPAS.resolvidos.rotulo}
+      filtro={(c) => c.status === "resolvido"}
       descricao="Atendimentos concluídos, com a conversa guardada para consulta."
       vazio={{
         icone: Archive,
@@ -31,12 +28,9 @@ export function Resolvidos() {
     >
       {(chamados) => {
         const meus = chamados.filter((c) => c.tecnico?.id === usuario?.id);
-        const lista = [...(quem === "meus" ? meus : chamados)].sort(
-          (a, b) => Date.parse(b.atualizado_em) - Date.parse(a.atualizado_em),
-        );
-        const dias = [...new Set(lista.map((c) => formatarDia(c.atualizado_em)))];
+        const lista = quem === "meus" ? meus : chamados;
         return (
-          <div className="max-w-5xl">
+          <div className="max-w-5xl space-y-6">
             <Abas
               rotulo="De quem"
               ativa={quem}
@@ -46,60 +40,11 @@ export function Resolvidos() {
                 { valor: "todos", rotulo: "Toda a equipe", total: chamados.length },
               ]}
             />
-            {lista.length === 0 && <p className="mt-6 text-suave">Você ainda não resolveu nenhum chamado desta lista.</p>}
-            {dias.map((dia) => (
-              <section key={dia} className="mt-6">
-                <h2 className="mb-2.5 font-bold">{dia}</h2>
-                <Folha className="overflow-hidden">
-                  <ul className="divide-y divide-linha">
-                    {lista
-                      .filter((c) => formatarDia(c.atualizado_em) === dia)
-                      .map((c) => (
-                        <Linha key={c.id} chamado={c} />
-                      ))}
-                  </ul>
-                </Folha>
-              </section>
-            ))}
+            {lista.length === 0 && <p className="text-suave">Você ainda não resolveu nenhum chamado desta lista.</p>}
+            <ListaPorDia chamados={lista} link={(c) => linkDaEtapa(c)} />
           </div>
         );
       }}
-    </TelaEtapa>
-  );
-}
-
-function Linha({ chamado }: { chamado: Chamado }) {
-  const { destaque } = useChamados();
-  return (
-    <li>
-      <Link
-        href={linkDaEtapa(chamado)}
-        className={clsx(
-          "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 px-5 py-3.5 transition-colors -outline-offset-2 hover:bg-hover",
-          "md:grid-cols-[auto_minmax(0,1fr)_12rem_12rem_auto]",
-          destaque === chamado.id && "animate-brilho",
-        )}
-      >
-        <CircleCheck className="size-5 text-sucesso" aria-hidden />
-        <span className="min-w-0">
-          <span className="block truncate font-semibold">{chamado.titulo}</span>
-          <span className="block truncate text-nota text-suave">
-            {codigo(chamado.id)}, {CATEGORIA[chamado.categoria].rotulo.toLowerCase()}
-            <span className="md:hidden">, {chamado.cliente.nome}</span>
-          </span>
-        </span>
-        <span className="min-w-0 text-nota max-md:hidden">
-          <span className="block text-suave">Cliente</span>
-          <span className="block truncate font-medium">{chamado.cliente.nome}</span>
-        </span>
-        <span className="min-w-0 text-nota max-md:hidden">
-          <span className="block text-suave">Técnico</span>
-          <span className="block truncate font-medium">{chamado.tecnico?.nome ?? "Sem técnico"}</span>
-        </span>
-        <time dateTime={chamado.atualizado_em} className="text-suave tabular-nums">
-          {formatarHora(chamado.atualizado_em)}
-        </time>
-      </Link>
-    </li>
+    </TelaChamados>
   );
 }

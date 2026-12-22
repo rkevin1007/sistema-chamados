@@ -18,9 +18,24 @@ export function etapaDe(chamado: Chamado, usuario: Usuario | null | undefined): 
   return chamado.tecnico.id === usuario?.id ? "meus" : "equipe";
 }
 
+/** As duas telas do cliente: o que está em aberto e o que já terminou. */
+export const TELAS_CLIENTE = {
+  abertos: { rotulo: "Meus chamados", curto: "Chamados", href: "/cliente" },
+  resolvidos: { rotulo: "Resolvidos", curto: "Resolvidos", href: "/cliente/resolvidos" },
+};
+
+export function telaDoCliente(chamado: Chamado | undefined) {
+  return chamado?.status === "resolvido" ? TELAS_CLIENTE.resolvidos : TELAS_CLIENTE.abertos;
+}
+
 /** De quem é a vez na conversa. Sem nenhuma mensagem, quem começa é o técnico. */
 export function vezDoTecnico(chamado: Chamado) {
   return !chamado.ultima_mensagem || chamado.ultima_mensagem.autor.perfil === "cliente";
+}
+
+/** O técnico escreveu por último: agora quem responde é o cliente. */
+export function vezDoCliente(chamado: Chamado) {
+  return chamado.status === "em_andamento" && !vezDoTecnico(chamado);
 }
 
 /**

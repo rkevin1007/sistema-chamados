@@ -2,35 +2,38 @@
 
 import { SearchX, type LucideIcon } from "lucide-react";
 import { useState } from "react";
-import { GradeCartoes } from "@/components/cartao-chamado";
-import { CampoBusca } from "@/components/filtros";
-import { Botao, CabecalhoPagina, ErroApi, EstadoVazio, Pagina, Skeleton } from "@/components/ui";
 import type { Chamado } from "@/lib/api";
 import { LIMITE_LISTA, useChamados } from "@/lib/chamados";
-import { ETAPAS, etapaDe, type Etapa } from "@/lib/etapas";
 import { codigo } from "@/lib/format";
-import { useUsuario } from "@/lib/sessao";
+import { GradeCartoes } from "./cartao-chamado";
+import { CampoBusca } from "./filtros";
+import { Botao, CabecalhoPagina, ErroApi, EstadoVazio, Pagina, Skeleton } from "./ui";
 
-/** O que as quatro telas da equipe têm em comum: título, busca, carregamento, erro e lista vazia. */
-export function TelaEtapa({
-  etapa,
+/** O que as telas de chamados têm em comum: título, busca, carregamento, erro e lista vazia. */
+export function TelaChamados({
+  titulo,
+  filtro,
   descricao,
   vazio,
+  comBusca = true,
   children,
 }: {
-  etapa: Etapa;
+  titulo: string;
+  /** Quais chamados pertencem a esta tela. */
+  filtro: (chamado: Chamado) => boolean;
   descricao: string;
-  vazio: { icone: LucideIcon; titulo: string; descricao: string; acao?: React.ReactNode };
-  /** Recebe só os chamados desta etapa, já filtrados pela busca. */
+  /** null = a tela nunca fica vazia (quem a usa trata esse caso antes). */
+  vazio: { icone: LucideIcon; titulo: string; descricao: string; acao?: React.ReactNode } | null;
+  comBusca?: boolean;
+  /** Recebe só os chamados desta tela, já filtrados pela busca. */
   children: (chamados: Chamado[]) => React.ReactNode;
 }) {
   const { chamados, total, erro, carregando, recarregar } = useChamados();
-  const usuario = useUsuario();
   const [busca, setBusca] = useState("");
 
-  const daEtapa = (chamados ?? []).filter((c) => etapaDe(c, usuario) === etapa);
+  const daTela = (chamados ?? []).filter(filtro);
   const termo = busca.trim().toLowerCase();
-  const encontrados = daEtapa.filter((c) =>
+  const encontrados = daTela.filter((c) =>
     [c.titulo, c.descricao, c.cliente.nome, c.tecnico?.nome ?? "", codigo(c.id)].some((t) =>
       t.toLowerCase().includes(termo),
     ),
@@ -39,10 +42,10 @@ export function TelaEtapa({
   return (
     <Pagina className="max-w-[92rem]!">
       <CabecalhoPagina
-        titulo={ETAPAS[etapa].rotulo}
+        titulo={titulo}
         descricao={descricao}
         acoes={
-          daEtapa.length > 0 && (
+          comBusca && daTela.length > 0 && (
             <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Título, pessoa ou número" className="w-[calc(100vw-2rem)] sm:w-72" />
           )
         }
@@ -58,8 +61,8 @@ export function TelaEtapa({
               </li>
             ))}
           </GradeCartoes>
-        ) : daEtapa.length === 0 ? (
-          <EstadoVazio className="rounded-2xl bg-folha py-20" {...vazio} />
+        ) : daTela.length === 0 ? (
+          vazio && <EstadoVazio className="rounded-2xl bg-folha py-20" {...vazio} />
         ) : encontrados.length === 0 ? (
           <EstadoVazio
             icone={SearchX}

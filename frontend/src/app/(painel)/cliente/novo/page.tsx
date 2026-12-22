@@ -7,7 +7,7 @@ import { NovoChamado } from "./novo-chamado";
 export const metadata: Metadata = { title: "Abrir chamado" };
 
 export default function PaginaNovoChamado() {
-  // O motivo pode vir do endereço (?tipo=sem-internet), por isso o Suspense.
+  // O motivo pode vir do endereço (?tipo=sem_internet), por isso o Suspense.
   return (
     <ExigePerfil permitidos={["cliente"]}>
       <Suspense>

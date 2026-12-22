@@ -4,15 +4,17 @@ import { MessagesSquare } from "lucide-react";
 import Link from "next/link";
 import { CartaoChamado, GradeCartoes } from "@/components/cartao-chamado";
 import { classesBotao } from "@/components/ui";
+import { Grupo, TelaChamados } from "@/components/tela-chamados";
 import type { Chamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
-import { ETAPAS, linkDaEtapa, vezDoTecnico } from "@/lib/etapas";
+import { ETAPAS, etapaDe, linkDaEtapa, vezDoTecnico } from "@/lib/etapas";
 import { ordenarPorUrgencia } from "@/lib/format";
-import { Grupo, TelaEtapa } from "../tela-etapa";
+import { useUsuario } from "@/lib/sessao";
 
 /** Os chamados de quem está logado, separados por quem precisa agir agora. */
 export function MeusAtendimentos() {
   const { destaque } = useChamados();
+  const usuario = useUsuario();
 
   function cartoes(chamados: Chamado[], chamada: string, alvo?: "conversa" | "responder") {
     return (
@@ -25,8 +27,9 @@ export function MeusAtendimentos() {
   }
 
   return (
-    <TelaEtapa
-      etapa="meus"
+    <TelaChamados
+      titulo={ETAPAS.meus.rotulo}
+      filtro={(c) => etapaDe(c, usuario) === "meus"}
       descricao="Os chamados que você assumiu. Abra um cartão para conversar ou marcar como resolvido."
       vazio={{
         icone: MessagesSquare,
@@ -64,6 +67,6 @@ export function MeusAtendimentos() {
           </div>
         );
       }}
-    </TelaEtapa>
+    </TelaChamados>
   );
 }

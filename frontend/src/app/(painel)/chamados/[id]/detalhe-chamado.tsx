@@ -7,18 +7,18 @@ import { ExigePerfil } from "@/components/exige-perfil";
 import { FichaChamado, FichaSkeleton } from "@/components/ficha-chamado";
 import { classesBotao, Folha, Pagina } from "@/components/ui";
 import { useChamados } from "@/lib/chamados";
-import { ETAPAS, etapaDe } from "@/lib/etapas";
+import { ETAPAS, etapaDe, telaDoCliente } from "@/lib/etapas";
 import { useUsuario } from "@/lib/sessao";
 
-/** Para onde o Voltar leva. A equipe volta para a etapa em que o chamado está agora. */
+/** Para onde o Voltar leva: a tela em que o chamado está agora. */
 function useVoltar(id: number): { href: string; rotulo: string } {
   const usuario = useUsuario();
   const { chamados } = useChamados();
   const veioDaEtapa = useSearchParams().get("de") === "etapa";
-
-  if (usuario?.perfil === "cliente") return { href: "/cliente", rotulo: "Meus chamados" };
-  if (usuario?.perfil === "admin" && !veioDaEtapa) return { href: "/admin/chamados", rotulo: "Todos os chamados" };
   const chamado = chamados?.find((c) => c.id === id);
+
+  if (usuario?.perfil === "cliente") return telaDoCliente(chamado);
+  if (usuario?.perfil === "admin" && !veioDaEtapa) return { href: "/admin/chamados", rotulo: "Todos os chamados" };
   return ETAPAS[chamado ? etapaDe(chamado, usuario) : "aguardando"];
 }
 

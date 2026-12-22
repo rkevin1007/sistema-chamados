@@ -3,18 +3,21 @@
 import { Users } from "lucide-react";
 import { CartaoChamado, GradeCartoes } from "@/components/cartao-chamado";
 import { Avatar } from "@/components/pessoa";
+import { Grupo, TelaChamados } from "@/components/tela-chamados";
 import type { UsuarioResumo } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
-import { linkDaEtapa } from "@/lib/etapas";
+import { ETAPAS, etapaDe, linkDaEtapa } from "@/lib/etapas";
 import { ordenarPorUrgencia } from "@/lib/format";
-import { Grupo, TelaEtapa } from "../tela-etapa";
+import { useUsuario } from "@/lib/sessao";
 
 /** Quem está cuidando do quê: os atendimentos dos colegas, um grupo por pessoa. */
 export function ComAEquipe() {
   const { destaque } = useChamados();
+  const usuario = useUsuario();
   return (
-    <TelaEtapa
-      etapa="equipe"
+    <TelaChamados
+      titulo={ETAPAS.equipe.rotulo}
+      filtro={(c) => etapaDe(c, usuario) === "equipe"}
       descricao="O que os outros técnicos estão atendendo. Você pode acompanhar as conversas."
       vazio={{
         icone: Users,
@@ -43,6 +46,6 @@ export function ComAEquipe() {
           </div>
         );
       }}
-    </TelaEtapa>
+    </TelaChamados>
   );
 }

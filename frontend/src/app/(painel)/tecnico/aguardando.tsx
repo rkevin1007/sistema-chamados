@@ -6,18 +6,21 @@ import { useState } from "react";
 import { CartaoChamado, GradeCartoes } from "@/components/cartao-chamado";
 import { IconePrioridade } from "@/components/icones";
 import { Botao } from "@/components/ui";
+import { Grupo, TelaChamados } from "@/components/tela-chamados";
 import type { Chamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
-import { linkDaEtapa } from "@/lib/etapas";
+import { ETAPAS, etapaDe, linkDaEtapa } from "@/lib/etapas";
 import { ORDEM_PRIORIDADE, ordenarPorUrgencia, PRIORIDADE } from "@/lib/format";
-import { Grupo, TelaEtapa } from "./tela-etapa";
+import { useUsuario } from "@/lib/sessao";
 
 /** Chamados sem técnico, do mais urgente para o menos urgente. A tarefa aqui é uma só: assumir. */
 export function Aguardando() {
   const { destaque } = useChamados();
+  const usuario = useUsuario();
   return (
-    <TelaEtapa
-      etapa="aguardando"
+    <TelaChamados
+      titulo={ETAPAS.aguardando.rotulo}
+      filtro={(c) => etapaDe(c, usuario) === "aguardando"}
       descricao="Clientes que ainda não têm um técnico. Ao assumir, a conversa com o cliente abre na hora."
       vazio={{
         icone: CircleCheckBig,
@@ -55,7 +58,7 @@ export function Aguardando() {
           })}
         </div>
       )}
-    </TelaEtapa>
+    </TelaChamados>
   );
 }
 

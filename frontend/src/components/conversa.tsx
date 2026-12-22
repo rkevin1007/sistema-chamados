@@ -175,6 +175,8 @@ export function Conversa({
           aoEnviar={(m) => {
             noFim.current = true;
             acrescentar([m]);
+            // Já aqui, e não só no efeito: quem envia e sai na hora encontra o cartão no grupo certo.
+            registrarMensagem(chamado.id, m);
           }}
           aoRecusar={aoFechar}
         />

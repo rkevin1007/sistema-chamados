@@ -41,6 +41,10 @@ Quando o técnico assume, abre uma conversa entre ele e o cliente dentro do pró
 
 O técnico tem uma tela para cada etapa: **Aguardando** (por prioridade), **Meus atendimentos** (separados entre "sua vez de responder" e "esperando o cliente"), **Com a equipe** e **Resolvidos**.
 
+O cliente vê **Meus chamados** (separados entre "sua vez de responder", "com o técnico" e "na fila") e **Resolvidos**. Para abrir um chamado, ele escolhe o motivo e depois conta o problema.
+
+O administrador começa pela **Visão geral** (os números do dia, quem precisa de um técnico e a carga da equipe) e também tem **Todos os chamados** e **Usuários**.
+
 O site também tem busca rápida (`Ctrl K`), filtros, exportação para CSV, tema claro e escuro e versão para celular.
 
 ## Como rodar

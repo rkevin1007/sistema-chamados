@@ -1,19 +1,22 @@
 "use client";
 
 import clsx from "clsx";
-import { ChartNoAxesColumn, ChevronRight } from "lucide-react";
+import { ChartNoAxesColumn, ChevronRight, CircleCheckBig, Hourglass, MessagesSquare, Timer, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
-import { IconePrioridade, IconeStatus } from "@/components/icones";
+import { CartaoChamado, GradeCartoes } from "@/components/cartao-chamado";
+import { IconePrioridade } from "@/components/icones";
 import { Avatar } from "@/components/pessoa";
-import { CabecalhoPagina, ErroApi, EstadoVazio, Folha, Pagina, Skeleton } from "@/components/ui";
-import { api, ApiError, type Chamado, type Indicadores, type Prioridade, type StatusChamado } from "@/lib/api";
+import { Grupo } from "@/components/tela-chamados";
+import { CabecalhoPagina, ErroApi, EstadoVazio, Pagina, Skeleton } from "@/components/ui";
+import { api, ApiError, type Indicadores, type Prioridade, type StatusChamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
-import { idade, ORDEM_PRIORIDADE, ORDEM_STATUS, ordenarPorUrgencia, PRIORIDADE, STATUS } from "@/lib/format";
-import { useAgora, useAtualizacaoAutomatica } from "@/lib/hooks";
-import { primeiroNome } from "@/lib/perfil";
+import { ETAPAS, etapaDe, linkDaEtapa } from "@/lib/etapas";
+import { ORDEM_PRIORIDADE, ORDEM_STATUS, ordenarPorUrgencia, PRIORIDADE, STATUS } from "@/lib/format";
+import { useAtualizacaoAutomatica } from "@/lib/hooks";
+import { useUsuario } from "@/lib/sessao";
 
-const MAXIMO_NA_ETAPA = 5;
+const MAXIMO_DE_CARTOES = 6;
 
 const contar = (n: number, singular: string, plural: string) => `${n} ${n === 1 ? singular : plural}`;
 
@@ -38,7 +41,8 @@ function resumo(dados: Indicadores) {
 }
 
 export function PainelAdmin() {
-  const { chamados } = useChamados();
+  const { chamados, destaque } = useChamados();
+  const usuario = useUsuario();
   const [dados, setDados] = useState<Indicadores | null>(null);
   const [erro, setErro] = useState<ApiError | null>(null);
 
@@ -64,7 +68,8 @@ export function PainelAdmin() {
     return (
       <Pagina className="space-y-6">
         <Skeleton className="h-9 w-96 max-w-full" />
-        <Skeleton className="h-96 w-full rounded-2xl" />
+        <Skeleton className="h-36 w-full rounded-2xl" />
+        <Skeleton className="h-56 w-full rounded-2xl" />
       </Pagina>
     );
   }
@@ -79,128 +84,126 @@ export function PainelAdmin() {
     );
   }
 
-  const lista = [...(chamados ?? [])].sort(ordenarPorUrgencia);
-  const aguardando = lista.filter((c) => c.status === "aberto");
-  const atendendo = lista.filter((c) => c.status === "em_andamento");
+  const aguardando = (chamados ?? []).filter((c) => etapaDe(c, usuario) === "aguardando").sort(ordenarPorUrgencia);
+  const urgentes = aguardando.filter((c) => c.prioridade === "alta").length;
+  // Aguardando com técnico = reaberto: já tem dono, falta só recomeçar.
+  const reabertos = Math.max(0, dados.por_status.aberto - dados.sem_tecnico);
 
   return (
-    <Pagina>
+    <Pagina className="max-w-[92rem]!">
       <CabecalhoPagina titulo={resumo(dados)} descricao="Situação de agora. Os números se atualizam sozinhos." />
 
-      {/* As três etapas do atendimento, na ordem em que o chamado passa por elas.
-          A primeira é a mais larga: é onde o cliente está esperando. */}
-      <Folha className="mt-7 grid gap-y-9 p-5 sm:p-7 lg:grid-cols-[1.5fr_1.25fr_1fr]">
-        <Etapa status="aberto" total={dados.por_status.aberto}>
-          <ListaEtapa
-            chamados={aguardando}
-            total={dados.por_status.aberto}
-            status="aberto"
-            vazio="Todos os clientes já estão sendo atendidos."
-            detalhe={(c, agora) => `${c.cliente.nome}, há ${idade(c.criado_em, agora)}`}
-          />
-        </Etapa>
-        <Etapa status="em_andamento" total={dados.por_status.em_andamento}>
-          <ListaEtapa
-            chamados={atendendo}
-            total={dados.por_status.em_andamento}
-            status="em_andamento"
-            vazio="Ninguém está atendendo agora."
-            detalhe={(c) => (c.tecnico ? `com ${primeiroNome(c.tecnico.nome)}` : "sem técnico")}
-          />
-        </Etapa>
-        <Etapa status="resolvido" total={dados.por_status.resolvido} ultima>
-          <dl className="space-y-4">
-            <div>
-              <dt className="text-suave">Tempo médio até resolver</dt>
-              <dd className="text-sub font-bold">{formatarHoras(dados.tempo_medio_resolucao_horas)}</dd>
-            </div>
-            <div>
-              <dt className="text-suave">Já resolvidos</dt>
-              <dd className="text-sub font-bold">
-                {Math.round(dados.taxa_resolucao)}% <span className="font-medium text-suave">de {dados.total}</span>
-              </dd>
-            </div>
-          </dl>
-        </Etapa>
-      </Folha>
+      <ul className="mt-7 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <Numero
+          icone={Hourglass}
+          rotulo="Aguardando"
+          valor={dados.sem_tecnico}
+          detalhe={urgentes ? contar(urgentes, "urgente", "urgentes") : "nenhum urgente"}
+          alerta={urgentes > 0}
+          href={ETAPAS.aguardando.href}
+        />
+        <Numero
+          icone={MessagesSquare}
+          rotulo="Em atendimento"
+          valor={dados.por_status.em_andamento}
+          detalhe={reabertos ? `e ${contar(reabertos, "reaberto", "reabertos")} para recomeçar` : "com os técnicos"}
+          href="/admin/chamados?status=em_andamento"
+        />
+        <Numero
+          icone={CircleCheckBig}
+          rotulo="Resolvidos"
+          valor={dados.por_status.resolvido}
+          detalhe={`${Math.round(dados.taxa_resolucao)}% de ${contar(dados.total, "chamado", "chamados")}`}
+          href="/admin/chamados?status=resolvido"
+        />
+        <Numero
+          icone={Timer}
+          rotulo="Tempo médio"
+          valor={formatarHoras(dados.tempo_medio_resolucao_horas)}
+          detalhe="da abertura à solução"
+        />
+      </ul>
 
-      <div className="mt-10 grid gap-x-10 gap-y-10 xl:grid-cols-[1.4fr_1fr]">
-        <Mapa dados={dados} />
-        <Equipe tecnicos={dados.tecnicos} />
+      <div className="mt-9 space-y-9">
+        <Grupo
+          titulo="Precisam de um técnico"
+          quantidade={dados.sem_tecnico}
+          descricao={dados.sem_tecnico > 0 ? "Os mais urgentes primeiro." : "Todos os clientes já estão sendo atendidos."}
+        >
+          <GradeCartoes>
+            {aguardando.slice(0, MAXIMO_DE_CARTOES).map((c) => (
+              <CartaoChamado key={c.id} chamado={c} href={linkDaEtapa(c)} chamada="Ver chamado" destacado={destaque === c.id} />
+            ))}
+          </GradeCartoes>
+          {dados.sem_tecnico > MAXIMO_DE_CARTOES && (
+            <Link
+              href={ETAPAS.aguardando.href}
+              className="mt-3 -ml-2 inline-flex h-10 items-center gap-1 rounded-lg px-2 font-semibold text-ligacao hover:bg-hover"
+            >
+              Ver todos os {dados.sem_tecnico}
+              <ChevronRight className="size-4.5" aria-hidden />
+            </Link>
+          )}
+        </Grupo>
+
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          <Equipe tecnicos={dados.tecnicos} />
+          <Mapa dados={dados} />
+        </div>
       </div>
     </Pagina>
   );
 }
 
-function Etapa({
-  status,
-  total,
-  ultima = false,
-  children,
-}: {
-  status: StatusChamado;
-  total: number;
-  ultima?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className={clsx("min-w-0", !ultima && "lg:pr-8")}>
-      <div className="flex items-center gap-2.5">
-        <IconeStatus status={status} className="size-4.5" decorativo />
-        <h2 className="font-bold whitespace-nowrap">{STATUS[status].rotulo}</h2>
-        {/* Liga uma etapa à outra, como no trajeto do chamado. */}
-        {!ultima && <span aria-hidden className="h-0.5 flex-1 rounded-full bg-trilho max-lg:hidden lg:-mr-6" />}
-      </div>
-      <p className="mt-2 mb-4 text-[2.5rem] leading-none font-bold tracking-tight">{total}</p>
-      {children}
-    </section>
-  );
-}
-
-function ListaEtapa({
-  chamados,
-  total,
-  status,
-  vazio,
+/** Um número do painel no formato dos cartões. Com href, o cartão inteiro abre esses chamados. */
+function Numero({
+  icone: Icone,
+  rotulo,
+  valor,
   detalhe,
+  alerta = false,
+  href,
 }: {
-  chamados: Chamado[];
-  total: number;
-  status: StatusChamado;
-  vazio: string;
-  detalhe: (c: Chamado, agora: number | null) => string;
+  icone: LucideIcon;
+  rotulo: string;
+  valor: number | string;
+  detalhe: string;
+  alerta?: boolean;
+  href?: string;
 }) {
-  const agora = useAgora();
-  if (total === 0) return <p className="text-suave">{vazio}</p>;
-  const restantes = total - Math.min(chamados.length, MAXIMO_NA_ETAPA);
+  const classe = "flex h-full flex-col rounded-2xl bg-folha p-4 sm:p-5";
+  const conteudo = (
+    <>
+      <span className="flex gap-x-3 gap-y-2.5 max-sm:flex-col sm:items-center">
+        <span
+          aria-hidden
+          className={clsx(
+            "flex size-10 shrink-0 items-center justify-center rounded-xl",
+            alerta ? "bg-alerta-tinta text-alerta" : "bg-tinta text-ligacao",
+          )}
+        >
+          <Icone className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1 font-semibold text-texto-2">{rotulo}</span>
+        {href && <ChevronRight className="size-4.5 text-suave max-sm:hidden" aria-hidden />}
+      </span>
+      <span className="mt-2 text-[1.625rem] sm:mt-4 sm:text-[2rem] leading-none font-bold tracking-tight">{valor}</span>
+      <span className={clsx("mt-2", alerta ? "font-semibold text-alerta" : "text-suave")}>{detalhe}</span>
+    </>
+  );
   return (
-    <ul className="-mx-3">
-      {chamados.slice(0, MAXIMO_NA_ETAPA).map((c) => (
-        <li key={c.id}>
-          <Link
-            href={`/chamados/${c.id}`}
-            className="flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-hover"
-          >
-            <IconePrioridade prioridade={c.prioridade} className="mt-1 size-3.5" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">{c.titulo}</span>
-              <span className="block truncate text-nota text-suave">{detalhe(c, agora)}</span>
-            </span>
-          </Link>
-        </li>
-      ))}
-      {restantes > 0 && (
-        <li>
-          <Link
-            href={`/admin/chamados?status=${status}`}
-            className="flex items-center gap-1 rounded-lg px-3 py-2.5 font-semibold text-ligacao hover:bg-hover"
-          >
-            Ver mais {restantes}
-            <ChevronRight className="size-4.5" aria-hidden />
-          </Link>
-        </li>
+    <li>
+      {href ? (
+        <Link
+          href={href}
+          className={clsx(classe, "transition-shadow hover:shadow-[0_12px_32px_-12px_var(--sombra)] dark:hover:bg-hover")}
+        >
+          {conteudo}
+        </Link>
+      ) : (
+        <div className={classe}>{conteudo}</div>
       )}
-    </ul>
+    </li>
   );
 }
 
@@ -215,7 +218,7 @@ function Mapa({ dados }: { dados: Indicadores }) {
   const celula = "flex h-13 items-center justify-center rounded-lg font-semibold tabular-nums";
 
   return (
-    <section className="min-w-0">
+    <section className="min-w-0 rounded-2xl bg-folha p-5 sm:p-6">
       <h2 className="text-sub font-bold">Prioridade e situação</h2>
       <p className="mt-0.5 text-suave">Clique em um número para ver esses chamados.</p>
       <table className="mt-4 w-full table-fixed border-separate border-spacing-0.5">
@@ -250,7 +253,7 @@ function Mapa({ dados }: { dados: Indicadores }) {
                 return (
                   <td key={s} className="p-0">
                     {n === 0 ? (
-                      <span className={clsx(celula, "bg-hover/60 text-suave")}>0</span>
+                      <span className={clsx(celula, "bg-fundo text-suave")}>0</span>
                     ) : (
                       <Link
                         href={href({ status: s, prioridade: p })}
@@ -286,7 +289,7 @@ function Mapa({ dados }: { dados: Indicadores }) {
 
 function Equipe({ tecnicos }: { tecnicos: Indicadores["tecnicos"] }) {
   return (
-    <section className="min-w-0">
+    <section className="min-w-0 rounded-2xl bg-folha p-5 sm:p-6">
       <h2 className="text-sub font-bold">Equipe técnica</h2>
       {tecnicos.length === 0 ? (
         <p className="mt-0.5 text-suave">

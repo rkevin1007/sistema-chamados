@@ -11,30 +11,32 @@ import { Botao, CabecalhoPagina, classeCampo, classesBotao, ErroFormulario, Folh
 import { api, ApiError, type Prioridade } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
 import { codigo, ORDEM_PRIORIDADE, PRIORIDADE } from "@/lib/format";
-import { PROBLEMAS, type Problema } from "../problemas";
+import { EscolherMotivo, IconeMotivo, PROBLEMAS } from "../problemas";
 
 const LIMITE_DESCRICAO = 1000;
+const DEPOIS = ["Seu chamado entra na fila.", "Um técnico assume e a conversa abre.", "Vocês resolvem por ali ou combinam uma visita."];
 
-/** A key faz o formulário recomeçar quando o motivo do endereço muda. */
+/**
+ * Abrir chamado em dois passos: escolher o motivo e contar o problema.
+ * O motivo fica no endereço (?tipo=sem_internet), então o Voltar do navegador
+ * leva ao passo anterior e trocar de motivo não apaga o que já foi escrito.
+ */
 export function NovoChamado() {
   const tipo = useSearchParams().get("tipo");
-  return <Formulario key={tipo} tipoNoEndereco={tipo} />;
-}
-
-function Formulario({ tipoNoEndereco }: { tipoNoEndereco: string | null }) {
+  const motivo = PROBLEMAS.find((p) => p.categoria === tipo);
   const router = useRouter();
   const notificar = useToast();
   const { atualizarNaLista } = useChamados();
-  const inicial = PROBLEMAS.find((p) => p.categoria === tipoNoEndereco);
 
-  const [categoria, setCategoria] = useState(inicial?.categoria ?? null);
-  const [titulo, setTitulo] = useState(inicial?.titulo ?? "");
+  // null = a pessoa ainda não mexeu: vale o texto e a urgência prontos do motivo.
+  const [tituloEscrito, setTitulo] = useState<string | null>(null);
+  const [prioridadeEscolhida, setPrioridade] = useState<Prioridade | null>(null);
+  const titulo = tituloEscrito ?? motivo?.titulo ?? "";
+  const prioridade = prioridadeEscolhida ?? motivo?.prioridade ?? "media";
   const [descricao, setDescricao] = useState("");
-  const [prioridade, setPrioridade] = useState<Prioridade>(inicial?.prioridade ?? "media");
   const [tentouEnviar, setTentouEnviar] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
-  const motivos = useRef<HTMLFieldSetElement>(null);
   const campoTitulo = useRef<HTMLInputElement>(null);
   const campoDescricao = useRef<HTMLTextAreaElement>(null);
 
@@ -42,27 +44,18 @@ function Formulario({ tipoNoEndereco }: { tipoNoEndereco: string | null }) {
   const erroDescricao =
     descricao.trim().length < 10 ? "Conte um pouco mais, com pelo menos 10 letras." : null;
 
-  function escolher(problema: Problema) {
-    // Só troca o resumo se ele ainda for um texto pronto: o que o cliente escreveu fica.
-    const textoPronto = titulo.trim() === "" || PROBLEMAS.some((p) => p.titulo === titulo);
-    if (textoPronto) setTitulo(problema.titulo);
-    setCategoria(problema.categoria);
-    setPrioridade(problema.prioridade);
-  }
-
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setTentouEnviar(true);
-    if (enviando) return;
+    if (enviando || !motivo) return;
     // Leva o cursor até o primeiro campo que falta.
-    if (!categoria) return motivos.current?.querySelector("input")?.focus();
     if (erroTitulo) return campoTitulo.current?.focus();
     if (erroDescricao) return campoDescricao.current?.focus();
 
     setEnviando(true);
     setErroEnvio(null);
     try {
-      const chamado = await api.abrirChamado({ titulo: titulo.trim(), descricao: descricao.trim(), categoria, prioridade });
+      const chamado = await api.abrirChamado({ titulo: titulo.trim(), descricao: descricao.trim(), categoria: motivo.categoria, prioridade });
       atualizarNaLista(chamado);
       notificar({ tipo: "sucesso", titulo: `Chamado ${codigo(chamado.id)} aberto`, descricao: "Os técnicos já veem ele na fila." });
       router.replace(`/chamados/${chamado.id}`);
@@ -72,20 +65,35 @@ function Formulario({ tipoNoEndereco }: { tipoNoEndereco: string | null }) {
     }
   }
 
+  if (!motivo) {
+    return (
+      <Pagina className="max-w-[92rem]!">
+        <CabecalhoPagina titulo="O que está acontecendo?" descricao="Escolha o motivo. Ele ajuda o técnico a saber por onde começar." />
+        <div className="mt-7">
+          <EscolherMotivo />
+        </div>
+      </Pagina>
+    );
+  }
+
   return (
     <Pagina>
       <Link
-        href="/cliente"
+        href="/cliente/novo"
         className="-ml-2 inline-flex h-10 items-center gap-2 rounded-lg px-2 font-semibold text-ligacao hover:bg-hover"
       >
         <ArrowLeft className="size-4.5" aria-hidden />
-        Meus chamados
+        Escolher outro motivo
       </Link>
-      <div className="mt-2">
-        <CabecalhoPagina titulo="Abrir chamado" />
+      <div className="mt-3 flex items-center gap-4">
+        <IconeMotivo categoria={motivo.categoria} />
+        <div>
+          <h1 className="text-titulo font-bold tracking-tight">{motivo.rotulo}</h1>
+          <p className="mt-0.5 text-suave">Conte o que está acontecendo para o técnico já chegar sabendo.</p>
+        </div>
       </div>
 
-      <div className="mt-6 grid items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,42rem)_1fr]">
+      <div className="mt-6 grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_17.5rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
         <Folha className="p-5 sm:p-8">
           <form
             onSubmit={enviar}
@@ -94,22 +102,10 @@ function Formulario({ tipoNoEndereco }: { tipoNoEndereco: string | null }) {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) e.currentTarget.requestSubmit();
             }}
             noValidate
-            className="space-y-9"
+            className="space-y-8"
           >
-            <fieldset ref={motivos} aria-describedby="erro-motivo">
-              <legend className="text-sub font-bold">O que está acontecendo?</legend>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {PROBLEMAS.map((p) => (
-                  <Opcao key={p.categoria} nome="categoria" marcada={categoria === p.categoria} aoMarcar={() => escolher(p)}>
-                    <p.icone className="size-5 shrink-0 text-ligacao" aria-hidden />
-                    <span className="font-semibold">{p.rotulo}</span>
-                  </Opcao>
-                ))}
-              </div>
-              <p id="erro-motivo" className="mt-2 font-medium text-perigo empty:hidden">
-                {tentouEnviar && !categoria && "Escolha o motivo. Ele ajuda o técnico a saber por onde começar."}
-              </p>
-              <label htmlFor="titulo" className="mt-5 mb-1.5 block font-semibold">
+            <div>
+              <label htmlFor="titulo" className="mb-2 block text-sub font-bold">
                 Resumo
               </label>
               <input
@@ -126,7 +122,7 @@ function Formulario({ tipoNoEndereco }: { tipoNoEndereco: string | null }) {
               <p id="erro-titulo" className="mt-1.5 font-medium text-perigo empty:hidden">
                 {tentouEnviar && erroTitulo}
               </p>
-            </fieldset>
+            </div>
 
             <div>
               <label htmlFor="descricao" className="block text-sub font-bold">
@@ -158,7 +154,7 @@ function Formulario({ tipoNoEndereco }: { tipoNoEndereco: string | null }) {
 
             <fieldset>
               <legend className="text-sub font-bold">Qual é a urgência?</legend>
-              <div className="mt-3 space-y-2">
+              <div className="mt-3 grid gap-2 xl:grid-cols-3">
                 {ORDEM_PRIORIDADE.map((p) => (
                   <Opcao key={p} nome="prioridade" marcada={prioridade === p} aoMarcar={() => setPrioridade(p)}>
                     <IconePrioridade prioridade={p} className="size-4.5" decorativo />
@@ -184,19 +180,26 @@ function Formulario({ tipoNoEndereco }: { tipoNoEndereco: string | null }) {
           </form>
         </Folha>
 
-        <aside className="max-w-md space-y-7 xl:sticky xl:top-9 xl:pt-2">
-          <section>
-            <h2 className="text-sub font-bold">Antes de abrir</h2>
-            <p className="mt-1.5 text-texto-2">
-              Reinicie o roteador. Isso resolve muitos casos de internet lenta ou parada.
-            </p>
-          </section>
-          <section>
-            <h2 className="text-sub font-bold">O que acontece depois</h2>
-            <p className="mt-1.5 text-texto-2">
-              Seu chamado entra na fila e um técnico assume. A partir daí vocês conversam pelo próprio chamado, e muita
-              coisa se resolve sem precisar de visita.
-            </p>
+        {/* No celular a dica vem antes do formulário: pode resolver sem precisar do chamado. */}
+        <aside className="flex flex-col gap-6 max-lg:contents lg:sticky lg:top-9">
+          {motivo.dica && (
+            <section className="rounded-2xl bg-tinta p-5 max-lg:order-first">
+              <h2 className="font-bold">Tente isto primeiro</h2>
+              <p className="mt-1.5 text-texto-2">{motivo.dica}</p>
+            </section>
+          )}
+          <section className="px-1">
+            <h2 className="font-bold">O que acontece depois</h2>
+            <ol className="mt-3 space-y-3 text-texto-2">
+              {DEPOIS.map((passo, i) => (
+                <li key={passo} className="flex gap-3">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-destaque text-nota font-bold text-ligacao">
+                    {i + 1}
+                  </span>
+                  {passo}
+                </li>
+              ))}
+            </ol>
           </section>
         </aside>
       </div>
