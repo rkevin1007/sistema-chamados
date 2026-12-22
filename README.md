@@ -78,6 +78,7 @@ O banco já vem com usuários e chamados de exemplo.
 | --- | --- |
 | Parar, mantendo os dados | `docker compose down` |
 | Parar e apagar os dados | `docker compose down -v` |
+| Ver os backups | pasta `backups/` (um por dia, 7 dias guardados) |
 | Usar outras portas | defina `PORTA_FRONT`, `PORTA_API` e `PORTA_EMAIL` antes de subir |
 
 ### Contas de demonstração
@@ -90,7 +91,7 @@ A senha de todas é `demo12345`. Na tela de login há um botão para cada perfil
 | Técnico | `tecnico@demo.com` e `bia@demo.com` |
 | Cliente | `cliente@demo.com` e `joao@demo.com` |
 
-> Essas contas servem só para testar no seu computador. Não rode o seed num ambiente público.
+> Essas contas servem só para testar no seu computador. Para uso real, veja [Colocar em produção](#colocar-em-produção).
 
 ### Sem Docker
 
@@ -123,6 +124,46 @@ cd frontend
 npm install
 npm run dev
 ```
+
+### Colocar em produção
+
+O `docker-compose.producao.yml` sobe o sistema sem contas de exemplo, sem os botões de demonstração e sem nenhuma senha escrita no projeto. Se faltar uma senha, ele se recusa a subir.
+
+**1. Senhas.** Copie `.env.producao.example` para `.env.producao` e preencha. Esse arquivo não vai para o git.
+
+**2. Subir e criar o primeiro administrador:**
+
+```bash
+docker compose -f docker-compose.producao.yml --env-file .env.producao up -d --build
+docker compose -f docker-compose.producao.yml --env-file .env.producao exec api python -m app.criar_admin
+```
+
+**3. HTTPS.** Só o site é publicado, em `127.0.0.1:3000`. Na frente dele vai um servidor com HTTPS. Com o [Caddy](https://caddyserver.com), que cuida do certificado sozinho, basta:
+
+```bash
+caddy reverse-proxy --from chamados.seudominio.com.br --to 127.0.0.1:3000
+```
+
+### Backup
+
+O serviço `backup` grava uma cópia do banco por dia, com as fotos, na pasta `backups/`. Se uma cópia falhar, as anteriores ficam. As antigas só são apagadas depois que uma nova dá certo.
+
+| Para | Comando |
+| --- | --- |
+| Fazer um agora | `docker compose exec backup sh /backup.sh agora` |
+| Ver os guardados | `docker compose exec backup sh /backup.sh listar` |
+
+Para voltar a um backup, pare a API, restaure e suba de novo:
+
+```bash
+docker compose stop api
+docker compose exec backup sh /backup.sh restaurar NOME-DO-ARQUIVO.sql.gz
+docker compose up -d
+```
+
+Antes de trocar os dados, ele pede confirmação e guarda uma cópia dos atuais. Em produção, use os mesmos comandos com `-f docker-compose.producao.yml --env-file .env.producao`.
+
+> Os arquivos têm dados de clientes: guarde uma cópia fora deste computador, em um lugar com senha. Um disco queimado leva o banco e os backups juntos.
 
 ## Arquitetura
 
@@ -227,6 +268,8 @@ app/
   services/    regras de negócio
   routers/     endpoints
   seed.py      dados de demonstração
+  criar_admin.py  primeiro administrador, em produção
+docker/        início da API e backup do banco
 migrations/    histórico do banco (Alembic)
 tests/         testes da API
 frontend/      site em Next.js (tem README próprio)
@@ -315,6 +358,7 @@ Os testes da API cobrem login, senhas, permissões de cada perfil, criação e b
 - **Aviso só para quem não está no site.** Uma mensagem vira e-mail se ficar alguns minutos sem ser lida, e um novo aviso só sai depois que a pessoa abrir a conversa. Dez mensagens seguidas viram um e-mail.
 - **Foto regravada antes de guardar.** A API abre a imagem, reduz e grava outra em JPEG. O que não é imagem não passa, e a localização (GPS) que o celular esconde na foto é descartada. Ela só abre para quem pode ver o chamado.
 - **Foto no banco, e não em uma pasta.** Depois de reduzida ela tem poucas centenas de KB, é gravada na mesma transação da mensagem e entra no mesmo backup. Com muito volume, o próximo passo seria um serviço de arquivos, como o S3.
+- **Backup que confere a si mesmo.** Uma cópia só vale se terminar com a última linha que o `mysqldump` escreve. E em vez de esperar 24 horas, o serviço olha a data da última cópia: funciona mesmo se o computador passar a noite desligado.
 - **Visita em tabela própria, sem criar um novo status.** O chamado continua "em atendimento" enquanto a visita vai de proposta a confirmada. Remarcar cria outra linha, então o histórico das datas não se perde.
 
 ## Limitações e próximos passos

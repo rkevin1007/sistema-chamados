@@ -273,12 +273,14 @@ No computador os testes usam SQLite na memória, que é rápido. Na CI usam MySQ
 
 ### Docker
 
-*Arquivos: `Dockerfile`, `frontend/Dockerfile` e `docker-compose.yml`*
+*Arquivos: `Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml`, `docker-compose.producao.yml` e `docker/`*
 
 - **Imagem:** o pacote com o programa e tudo de que ele precisa. O `Dockerfile` é a receita.
 - **Container:** a imagem rodando.
 - **Compose:** sobe vários containers juntos, já conectados. Dentro dele a API acha o banco pelo nome `db`, não por `localhost`.
 - **Volume:** onde os dados do MySQL ficam. Sem ele, sumiriam junto com o container.
+- **Backup:** o serviço `backup` roda `docker/backup.sh`, que copia o banco inteiro para a pasta `backups/` uma vez por dia. Volume não é backup: `docker compose down -v` apaga o volume, mas não a pasta. E um backup só é confiável depois que alguém testou a restauração.
+- **Demonstração e produção separadas:** o `docker-compose.yml` tem contas de exemplo e uma senha qualquer, porque só roda no seu computador. O `docker-compose.producao.yml` lê as senhas de um arquivo que não vai para o git.
 - **Healthcheck:** um teste repetido de "já está pronto?". A API só sobe depois que o MySQL responde.
 
 ## 5. Por que cada decisão foi tomada

@@ -16,6 +16,8 @@ const CONTAS_DEMO: { perfil: Perfil; email: string; icone: typeof UserRound }[] 
   { perfil: "admin", email: "admin@demo.com", icone: ShieldCheck },
 ];
 const SENHA_DEMO = "demo12345";
+// A imagem de produção é gerada com "0" (veja o Dockerfile), e os botões somem.
+const MOSTRAR_DEMO = process.env.NEXT_PUBLIC_CONTAS_DEMO !== "0";
 
 export function FormLogin() {
   const router = useRouter();
@@ -92,33 +94,35 @@ export function FormLogin() {
         </Link>
       </p>
 
-      <section className="mt-9 border-t border-linha pt-7">
-        <h2 className="font-bold">Só quer conhecer?</h2>
-        <p className="mt-0.5 text-suave">Entre com um clique em uma conta de demonstração.</p>
-        <ul className="mt-3 divide-y divide-linha overflow-hidden rounded-2xl bg-folha">
-          {CONTAS_DEMO.map(({ perfil, email: emailDemo, icone: Icone }) => (
-            <li key={perfil}>
-              <button
-                type="button"
-                disabled={!!enviando}
-                onClick={() => void entrar(emailDemo, SENHA_DEMO, perfil)}
-                className="flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors -outline-offset-2 hover:bg-hover disabled:opacity-60"
-              >
-                {enviando === perfil ? (
-                  <Loader2 className="size-5 shrink-0 animate-spin text-ligacao" aria-hidden />
-                ) : (
-                  <Icone className="size-5 shrink-0 text-ligacao" aria-hidden />
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">{PERFIS[perfil].rotulo}</span>
-                  <span className="block text-nota text-suave">{PERFIS[perfil].descricao}</span>
-                </span>
-                <ChevronRight className="size-4.5 shrink-0 text-suave" aria-hidden />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {MOSTRAR_DEMO && (
+        <section className="mt-9 border-t border-linha pt-7">
+          <h2 className="font-bold">Só quer conhecer?</h2>
+          <p className="mt-0.5 text-suave">Entre com um clique em uma conta de demonstração.</p>
+          <ul className="mt-3 divide-y divide-linha overflow-hidden rounded-2xl bg-folha">
+            {CONTAS_DEMO.map(({ perfil, email: emailDemo, icone: Icone }) => (
+              <li key={perfil}>
+                <button
+                  type="button"
+                  disabled={!!enviando}
+                  onClick={() => void entrar(emailDemo, SENHA_DEMO, perfil)}
+                  className="flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors -outline-offset-2 hover:bg-hover disabled:opacity-60"
+                >
+                  {enviando === perfil ? (
+                    <Loader2 className="size-5 shrink-0 animate-spin text-ligacao" aria-hidden />
+                  ) : (
+                    <Icone className="size-5 shrink-0 text-ligacao" aria-hidden />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{PERFIS[perfil].rotulo}</span>
+                    <span className="block text-nota text-suave">{PERFIS[perfil].descricao}</span>
+                  </span>
+                  <ChevronRight className="size-4.5 shrink-0 text-suave" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

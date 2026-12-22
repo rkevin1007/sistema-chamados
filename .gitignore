@@ -11,3 +11,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+!.env.producao.example
+
+# Cópias do banco: têm dados de clientes
+backups/

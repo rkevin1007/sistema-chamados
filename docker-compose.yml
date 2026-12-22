@@ -1,7 +1,7 @@
 # Sobe tudo com um comando:  docker compose up --build
 #   Site: http://localhost:3000    API: http://localhost:8000/docs    E-mails: http://localhost:8025
 #
-# Ambiente de DEMONSTRAÇÃO: a senha do banco abaixo só vale dentro da rede
+# Ambiente de DEMONSTRAÇÃO (para uso real, veja docker-compose.producao.yml): a senha do banco abaixo só vale dentro da rede
 # interna do Docker (o MySQL não é publicado) e as portas só abrem neste computador.
 
 name: sistema-chamados
@@ -65,13 +65,33 @@ services:
       - "127.0.0.1:${PORTA_EMAIL:-8025}:8025"
 
   front:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        CONTAS_DEMO: "1"
     environment:
       API_URL: http://api:8000
     ports:
       - "127.0.0.1:${PORTA_FRONT:-3000}:3000"
     depends_on:
       api:
+        condition: service_healthy
+
+  # Um backup por dia na pasta backups/, com 7 dias guardados (veja docker/backup.sh).
+  backup:
+    image: mysql:8.4
+    entrypoint: ["sh", "/backup.sh"]
+    environment:
+      DB_HOST: db
+      DB_NOME: sistema_chamados
+      DB_USUARIO: chamados_app
+      DB_SENHA: senha_demo
+      TZ: America/Sao_Paulo
+    volumes:
+      - ./docker/backup.sh:/backup.sh:ro
+      - ${PASTA_BACKUP:-./backups}:/backups
+    depends_on:
+      api: # depois das migrações: o primeiro backup já tem as tabelas
         condition: service_healthy
 
 volumes:

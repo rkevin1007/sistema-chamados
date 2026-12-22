@@ -1,0 +1,93 @@
+# Sistema para uso real: sem contas nem dados de demonstração.
+#
+#   1. copie .env.producao.example para .env.producao e preencha
+#   2. docker compose -f docker-compose.producao.yml --env-file .env.producao up -d --build
+#
+# Só o site é publicado, e só para este computador. Quem atende a internet é um servidor
+# com HTTPS na frente dele (veja "Colocar em produção" no README).
+
+name: sistema-chamados-producao
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: sistema_chamados
+      MYSQL_USER: chamados_app
+      MYSQL_PASSWORD: ${DB_SENHA:?preencha DB_SENHA no .env.producao}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - dados_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u$$MYSQL_USER -e 'SELECT 1' $$MYSQL_DATABASE"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_NOME: sistema_chamados
+      DB_USUARIO: chamados_app
+      DB_SENHA: ${DB_SENHA:?preencha DB_SENHA no .env.producao}
+      JWT_SEGREDO: ${JWT_SEGREDO:?preencha JWT_SEGREDO no .env.producao}
+      SITE_URL: ${SITE_URL:?preencha SITE_URL no .env.producao}
+      CORS_ORIGENS: "[]"
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORTA: ${SMTP_PORTA:-587}
+      SMTP_USUARIO: ${SMTP_USUARIO:-}
+      SMTP_SENHA: ${SMTP_SENHA:-}
+      SMTP_SEGURANCA: ${SMTP_SEGURANCA:-starttls}
+      EMAIL_REMETENTE: ${EMAIL_REMETENTE:-nao-responda@localhost}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/status')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  front:
+    build: ./frontend # sem CONTAS_DEMO: a tela de login não mostra as contas de exemplo
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:${PORTA_FRONT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  backup:
+    image: mysql:8.4
+    restart: unless-stopped
+    entrypoint: ["sh", "/backup.sh"]
+    environment:
+      DB_HOST: db
+      DB_NOME: sistema_chamados
+      DB_USUARIO: chamados_app
+      DB_SENHA: ${DB_SENHA:?preencha DB_SENHA no .env.producao}
+      BACKUP_DIAS: ${BACKUP_DIAS:-14}
+      TZ: America/Sao_Paulo
+    volumes:
+      - ./docker/backup.sh:/backup.sh:ro
+      - ${PASTA_BACKUP:-./backups}:/backups
+    depends_on:
+      api: # depois das migrações: o primeiro backup já tem as tabelas
+        condition: service_healthy
+    healthcheck:
+      # Fica "unhealthy" no docker ps se o último backup tiver mais de 26 horas.
+      test: ["CMD-SHELL", "test -n \"$$(find /backups -name '*.sql.gz' -mmin -1560)\""]
+      interval: 5m
+      timeout: 10s
+      start_period: 2m
+      start_interval: 10s
+
+volumes:
+  dados_mysql:
