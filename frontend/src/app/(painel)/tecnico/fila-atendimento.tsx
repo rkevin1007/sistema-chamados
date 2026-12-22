@@ -13,6 +13,7 @@ import type { Chamado, Prioridade, Usuario } from "@/lib/api";
 import { LIMITE_LISTA, useChamados } from "@/lib/chamados";
 import { codigo, idade, ordenarPorUrgencia } from "@/lib/format";
 import { useAgora, useTelaLarga } from "@/lib/hooks";
+import { avisoDeMensagens } from "@/lib/regras";
 import { useUsuario } from "@/lib/sessao";
 
 type AbaFila = "aguardando" | "comigo" | "equipe" | "resolvidos";
@@ -80,11 +81,13 @@ export function FilaAtendimento() {
   const abas: Aba<AbaFila>[] = ORDEM_ABAS.map((a) => {
     const itens = filtrados.filter((c) => abaDe(c, usuario) === a);
     const urgentes = a === "aguardando" ? itens.filter((c) => c.prioridade === "alta").length : 0;
+    const naoLidas = itens.reduce((soma, c) => soma + c.nao_lidas, 0);
     return {
       valor: a,
       rotulo: ROTULO_ABA[a],
       total: itens.length,
       alerta: urgentes ? `${urgentes} ${urgentes === 1 ? "urgente" : "urgentes"}` : undefined,
+      novas: naoLidas ? `${naoLidas} ${naoLidas === 1 ? "nova" : "novas"}` : undefined,
     };
   });
 
@@ -196,10 +199,11 @@ function ItemFila({
   aoEscolher?: () => void;
 }) {
   const agora = useAgora();
+  const novas = avisoDeMensagens(chamado.nao_lidas);
   return (
     <li>
       <Link
-        href={`/chamados/${chamado.id}`}
+        href={`/chamados/${chamado.id}${chamado.status === "em_andamento" ? "#conversa" : ""}`}
         aria-current={selecionado || undefined}
         onClick={(e) => {
           // Ctrl/⌘ + clique continua abrindo em outra aba do navegador.
@@ -221,6 +225,11 @@ function ItemFila({
           <EtiquetaPrioridade prioridade={chamado.prioridade} />
           <span className="truncate">{chamado.cliente.nome}</span>
         </span>
+        {novas && (
+          <span className="mt-2 inline-flex h-6 items-center rounded-md bg-destaque px-2 text-nota font-semibold text-white">
+            {novas}
+          </span>
+        )}
       </Link>
     </li>
   );

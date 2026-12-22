@@ -109,9 +109,9 @@ export function Folha({ className, children }: { className?: string; children: R
   return <div className={clsx("rounded-2xl bg-folha", className)}>{children}</div>;
 }
 
-export type Aba<T extends string> = { valor: T; rotulo: string; total?: number; alerta?: string };
+export type Aba<T extends string> = { valor: T; rotulo: string; total?: number; alerta?: string; novas?: string };
 
-/** Abas com contador. O texto extra (alerta) avisa o que pede atenção naquela aba. */
+/** Abas com contador. Os textos extras avisam o que pede atenção naquela aba. */
 export function Abas<T extends string>({
   abas,
   ativa,
@@ -146,6 +146,9 @@ export function Abas<T extends string>({
               <span className="rounded-md bg-alerta-tinta px-1.5 py-0.5 text-nota font-semibold text-alerta">
                 {aba.alerta}
               </span>
+            )}
+            {aba.novas && (
+              <span className="rounded-md bg-destaque px-1.5 py-0.5 text-nota font-semibold text-white">{aba.novas}</span>
             )}
           </button>
         );

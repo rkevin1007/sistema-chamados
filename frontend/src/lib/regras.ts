@@ -54,13 +54,13 @@ export function situacao(chamado: Chamado, usuario: Usuario | null | undefined):
     if (chamado.status === "aberto") {
       return {
         titulo: "Seu chamado está na fila",
-        detalhe: "O próximo passo é de um técnico, que vai assumir o atendimento.",
+        detalhe: "Quando um técnico assumir, vocês conversam por aqui.",
       };
     }
     if (chamado.status === "em_andamento") {
       return {
         titulo: tecnico ? `${primeiroNome(tecnico.nome)} está cuidando do seu chamado` : "Seu chamado está em atendimento",
-        detalhe: "Você acompanha cada etapa por aqui.",
+        detalhe: "Responda às perguntas na conversa. Muita coisa se resolve por ali.",
       };
     }
     return { titulo: "Chamado resolvido", detalhe: "Se o problema voltar, abra um novo chamado." };
@@ -76,12 +76,12 @@ export function situacao(chamado: Chamado, usuario: Usuario | null | undefined):
     };
   }
   if (!tecnico) {
-    return { titulo: "Ninguém assumiu ainda", detalhe: "Ao assumir, o chamado passa a ser seu e entra em atendimento." };
+    return { titulo: "Ninguém assumiu ainda", detalhe: "Ao assumir, o chamado passa a ser seu e a conversa com o cliente abre." };
   }
   if (meu) {
     return chamado.status === "aberto"
       ? { titulo: "O chamado voltou para você", detalhe: "Inicie o atendimento quando começar a trabalhar nele." }
-      : { titulo: "Você está atendendo", detalhe: "Quando o problema do cliente acabar, marque como resolvido." };
+      : { titulo: "Você está atendendo", detalhe: "Converse com o cliente e, quando o problema acabar, marque como resolvido." };
   }
   return {
     titulo: `Está com ${tecnico.nome}`,
@@ -90,4 +90,30 @@ export function situacao(chamado: Chamado, usuario: Usuario | null | undefined):
         ? "Você pode agir por essa pessoa ou passar o chamado para você."
         : "Só essa pessoa ou um administrador pode mudar este chamado.",
   };
+}
+
+/**
+ * A conversa do chamado, do ponto de vista de quem está olhando.
+ * aviso = por que não dá para escrever (null quando dá). A API confere as mesmas regras.
+ */
+export function conversaDe(chamado: Chamado, usuario: Usuario | null | undefined) {
+  const participa = usuario?.id === chamado.cliente.id || (!!chamado.tecnico && usuario?.id === chamado.tecnico.id);
+  let aviso: string | null = null;
+  if (chamado.status === "resolvido") {
+    aviso = "Conversa encerrada: o chamado foi resolvido.";
+  } else if (chamado.status === "aberto") {
+    aviso = "A conversa volta quando o atendimento começar.";
+  } else if (!participa) {
+    aviso =
+      usuario?.perfil === "admin"
+        ? "Você está só acompanhando. Para responder, use “Passar para mim”."
+        : "Você está só acompanhando. Quem responde é o técnico responsável.";
+  }
+  return { participa, aviso };
+}
+
+/** "1 mensagem nova", "3 mensagens novas" ou null quando não há nenhuma. */
+export function avisoDeMensagens(quantidade: number) {
+  if (quantidade === 0) return null;
+  return quantidade === 1 ? "1 mensagem nova" : `${quantidade} mensagens novas`;
 }

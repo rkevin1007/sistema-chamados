@@ -20,7 +20,7 @@ import {
   type Prioridade,
   type StatusChamado,
 } from "@/lib/api";
-import { codigo, formatarData, ORDEM_PRIORIDADE, ORDEM_STATUS, PRIORIDADE, STATUS } from "@/lib/format";
+import { CATEGORIA, codigo, formatarData, ORDEM_PRIORIDADE, ORDEM_STATUS, PRIORIDADE, STATUS } from "@/lib/format";
 import { useAtrasado, useCarregar } from "@/lib/hooks";
 
 const TAMANHO = 20;
@@ -47,12 +47,13 @@ async function exportarCsv(filtros: FiltrosChamados) {
 
   const escapar = (v: string) => `"${v.replaceAll('"', '""')}"`;
   const linhas = [
-    ["Código", "Título", "Descrição", "Prioridade", "Status", "Cliente", "Técnico", "Aberto em"].join(";"),
+    ["Código", "Título", "Descrição", "Motivo", "Prioridade", "Status", "Cliente", "Técnico", "Aberto em"].join(";"),
     ...todos.map((c) =>
       [
         codigo(c.id),
         escapar(c.titulo),
         escapar(c.descricao),
+        CATEGORIA[c.categoria].rotulo,
         PRIORIDADE[c.prioridade].rotulo,
         STATUS[c.status].rotulo,
         escapar(c.cliente.nome),

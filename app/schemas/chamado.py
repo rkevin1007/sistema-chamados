@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models.enums import Prioridade, StatusChamado
+from app.models.enums import Categoria, Prioridade, StatusChamado
 from app.schemas.comum import DataHoraUTC
 from app.schemas.usuario import UsuarioResumo
 
@@ -14,6 +14,7 @@ class ChamadoCriar(BaseModel):
         max_length=5000,
         examples=["A luz LOS do roteador está vermelha desde as 8h."],
     )
+    categoria: Categoria = Categoria.outro
     prioridade: Prioridade
 
 
@@ -23,10 +24,12 @@ class ChamadoResposta(BaseModel):
     id: int
     titulo: str
     descricao: str
+    categoria: Categoria
     prioridade: Prioridade
     status: StatusChamado
     cliente: UsuarioResumo
     tecnico: UsuarioResumo | None
+    nao_lidas: int = Field(description="Mensagens da conversa que você ainda não leu")
     criado_em: DataHoraUTC
     atualizado_em: DataHoraUTC
 

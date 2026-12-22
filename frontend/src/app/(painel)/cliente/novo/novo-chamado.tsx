@@ -25,15 +25,16 @@ function Formulario({ tipoNoEndereco }: { tipoNoEndereco: string | null }) {
   const router = useRouter();
   const notificar = useToast();
   const { atualizarNaLista } = useChamados();
-  const inicial = PROBLEMAS.find((p) => p.tipo === tipoNoEndereco);
+  const inicial = PROBLEMAS.find((p) => p.categoria === tipoNoEndereco);
 
-  const [tipo, setTipo] = useState(inicial?.tipo ?? null);
+  const [categoria, setCategoria] = useState(inicial?.categoria ?? null);
   const [titulo, setTitulo] = useState(inicial?.titulo ?? "");
   const [descricao, setDescricao] = useState("");
   const [prioridade, setPrioridade] = useState<Prioridade>(inicial?.prioridade ?? "media");
   const [tentouEnviar, setTentouEnviar] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
+  const motivos = useRef<HTMLFieldSetElement>(null);
   const campoTitulo = useRef<HTMLInputElement>(null);
   const campoDescricao = useRef<HTMLTextAreaElement>(null);
 
@@ -45,7 +46,7 @@ function Formulario({ tipoNoEndereco }: { tipoNoEndereco: string | null }) {
     // Só troca o resumo se ele ainda for um texto pronto: o que o cliente escreveu fica.
     const textoPronto = titulo.trim() === "" || PROBLEMAS.some((p) => p.titulo === titulo);
     if (textoPronto) setTitulo(problema.titulo);
-    setTipo(problema.tipo);
+    setCategoria(problema.categoria);
     setPrioridade(problema.prioridade);
   }
 
@@ -54,13 +55,14 @@ function Formulario({ tipoNoEndereco }: { tipoNoEndereco: string | null }) {
     setTentouEnviar(true);
     if (enviando) return;
     // Leva o cursor até o primeiro campo que falta.
+    if (!categoria) return motivos.current?.querySelector("input")?.focus();
     if (erroTitulo) return campoTitulo.current?.focus();
     if (erroDescricao) return campoDescricao.current?.focus();
 
     setEnviando(true);
     setErroEnvio(null);
     try {
-      const chamado = await api.abrirChamado({ titulo: titulo.trim(), descricao: descricao.trim(), prioridade });
+      const chamado = await api.abrirChamado({ titulo: titulo.trim(), descricao: descricao.trim(), categoria, prioridade });
       atualizarNaLista(chamado);
       notificar({ tipo: "sucesso", titulo: `Chamado ${codigo(chamado.id)} aberto`, descricao: "Os técnicos já veem ele na fila." });
       router.replace(`/chamados/${chamado.id}`);
@@ -94,16 +96,19 @@ function Formulario({ tipoNoEndereco }: { tipoNoEndereco: string | null }) {
             noValidate
             className="space-y-9"
           >
-            <fieldset>
+            <fieldset ref={motivos} aria-describedby="erro-motivo">
               <legend className="text-sub font-bold">O que está acontecendo?</legend>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {PROBLEMAS.map((p) => (
-                  <Opcao key={p.tipo} nome="tipo" marcada={tipo === p.tipo} aoMarcar={() => escolher(p)}>
+                  <Opcao key={p.categoria} nome="categoria" marcada={categoria === p.categoria} aoMarcar={() => escolher(p)}>
                     <p.icone className="size-5 shrink-0 text-ligacao" aria-hidden />
                     <span className="font-semibold">{p.rotulo}</span>
                   </Opcao>
                 ))}
               </div>
+              <p id="erro-motivo" className="mt-2 font-medium text-perigo empty:hidden">
+                {tentouEnviar && !categoria && "Escolha o motivo. Ele ajuda o técnico a saber por onde começar."}
+              </p>
               <label htmlFor="titulo" className="mt-5 mb-1.5 block font-semibold">
                 Resumo
               </label>
@@ -189,8 +194,8 @@ function Formulario({ tipoNoEndereco }: { tipoNoEndereco: string | null }) {
           <section>
             <h2 className="text-sub font-bold">O que acontece depois</h2>
             <p className="mt-1.5 text-texto-2">
-              Seu chamado entra na fila e um técnico assume o atendimento. Os mais urgentes são atendidos primeiro, e
-              você vê cada mudança em Meus chamados.
+              Seu chamado entra na fila e um técnico assume. A partir daí vocês conversam pelo próprio chamado, e muita
+              coisa se resolve sem precisar de visita.
             </p>
           </section>
         </aside>

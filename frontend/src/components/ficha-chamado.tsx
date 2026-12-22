@@ -1,15 +1,17 @@
 "use client";
 
+import clsx from "clsx";
 import { FileSearch, Hand } from "lucide-react";
 import { useCallback, useState } from "react";
 import { api, ApiError, type Chamado, type ChamadoDetalhe, type StatusChamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
-import { codigo, formatarData, ORDEM_STATUS, tempoDecorrido } from "@/lib/format";
+import { CATEGORIA, codigo, formatarData, ORDEM_STATUS, tempoDecorrido } from "@/lib/format";
 import { useAgora, useAtualizacaoAutomatica } from "@/lib/hooks";
 import { primeiroNome } from "@/lib/perfil";
 import { podeRedistribuir, situacao } from "@/lib/regras";
 import { useUsuario } from "@/lib/sessao";
 import { BotaoProximoPasso } from "./botao-proximo-passo";
+import { Conversa } from "./conversa";
 import { EtiquetaPrioridade } from "./icones";
 import { Pessoa } from "./pessoa";
 import { Trajeto } from "./trajeto";
@@ -34,11 +36,12 @@ export function FichaChamado({
 }) {
   const usuario = useUsuario();
   const agora = useAgora();
-  const { chamados, atualizarNaLista, assumir } = useChamados();
+  const { chamados, atualizarNaLista, assumir, recarregar } = useChamados();
   const idValido = Number.isInteger(id) && id > 0;
 
   const [detalhe, setDetalhe] = useState<ChamadoDetalhe | null>(null);
   const [erro, setErro] = useState<ApiError | null>(null);
+  const [acabouDeAssumir, setAcabouDeAssumir] = useState(false);
 
   // O detalhe vem direto da API (GET /chamados/{id}), com o histórico completo.
   const carregar = useCallback(async () => {
@@ -57,10 +60,11 @@ export function FichaChamado({
   const aposMudar = useCallback(
     (atualizado: Chamado) => {
       atualizarNaLista(atualizado);
+      setAcabouDeAssumir(atualizado.status === "em_andamento" && atualizado.tecnico?.id === usuario?.id);
       void carregar();
       aoMudar?.(atualizado);
     },
-    [atualizarNaLista, carregar, aoMudar],
+    [atualizarNaLista, carregar, aoMudar, usuario?.id],
   );
 
   // Enquanto o detalhe não chega, mostra o que a lista já sabe (sem piscar a tela).
@@ -86,6 +90,10 @@ export function FichaChamado({
   const Titulo = comoPagina ? "h1" : "h2";
   const ehCliente = usuario?.perfil === "cliente";
   const estado = situacao(chamado, usuario);
+  const atendendo = chamado.status === "em_andamento";
+  const categoria = CATEGORIA[chamado.categoria];
+  // Reaberto e ainda aguardando também mostra o que já foi conversado.
+  const temConversa = chamado.status !== "aberto" || chamado.tecnico !== null;
 
   // Quando o chamado passou por cada parada (a última vez, se foi reaberto).
   // Paradas à frente da atual ficam sem data, mesmo que o histórico tenha uma.
@@ -109,11 +117,18 @@ export function FichaChamado({
 
       {/* Situação e o que fazer agora */}
       <section aria-label="Situação" className="rounded-2xl bg-fundo p-5 sm:p-6">
-        <Trajeto status={chamado.status} notas={notas} />
-        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
-          <div className="min-w-0 flex-1 basis-64">
-            <p className="text-sub font-bold">{estado.titulo}</p>
-            <p className="mt-0.5 text-texto-2">{estado.detalhe}</p>
+        {!atendendo && <Trajeto status={chamado.status} notas={notas} />}
+        <div className={clsx("flex flex-wrap items-center gap-x-6 gap-y-4", !atendendo && "mt-6")}>
+          <div className={clsx("min-w-0 flex-1", atendendo ? "basis-72" : "basis-64")}>
+            {/* Durante o atendimento quem conta a situação é a conversa: aqui fica só o essencial. */}
+            {atendendo ? (
+              <Trajeto status={chamado.status} />
+            ) : (
+              <>
+                <p className="text-sub font-bold">{estado.titulo}</p>
+                <p className="mt-0.5 text-texto-2">{estado.detalhe}</p>
+              </>
+            )}
           </div>
           {!ehCliente && (
             <div className="flex flex-wrap items-center gap-2">
@@ -136,14 +151,36 @@ export function FichaChamado({
         </div>
       </section>
 
-      <section>
-        <h3 className="font-bold">{ehCliente ? "O que você relatou" : "O que o cliente relatou"}</h3>
-        <p className="mt-2 max-w-[68ch] text-[1rem] leading-relaxed whitespace-pre-wrap text-texto-2 wrap-anywhere">
-          {chamado.descricao}
-        </p>
-      </section>
+      {/* Com o atendimento iniciado, o relato vira a primeira mensagem da conversa. */}
+      {temConversa && (
+        <Conversa
+          chamado={chamado}
+          abrirPronta={acabouDeAssumir}
+          aoFechar={() => {
+            void carregar();
+            void recarregar();
+          }}
+        />
+      )}
+      {!temConversa && (
+        <section>
+          <h3 className="font-bold">{ehCliente ? "O que você relatou" : "O que o cliente relatou"}</h3>
+          <p className="mt-2 max-w-[68ch] text-[1rem] leading-relaxed whitespace-pre-wrap text-texto-2 wrap-anywhere">
+            {chamado.descricao}
+          </p>
+        </section>
+      )}
 
       <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+        <div className="min-w-0 sm:col-span-2">
+          <dt className="text-nota text-suave">Motivo</dt>
+          <dd className="mt-1">
+            <span className="font-semibold">{categoria.rotulo}</span>
+            {!ehCliente && chamado.status !== "resolvido" && (
+              <span className="block text-texto-2">{categoria.dica}</span>
+            )}
+          </dd>
+        </div>
         <div className="min-w-0">
           <dt className="text-nota text-suave">Cliente</dt>
           <dd className="mt-1.5 font-semibold">

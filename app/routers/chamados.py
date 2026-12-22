@@ -6,7 +6,9 @@ from app.core.deps import ClienteDep, EquipeDep, SessaoDep, UsuarioDep
 from app.models import Prioridade, StatusChamado
 from app.schemas.chamado import AtualizarStatus, ChamadoCriar, ChamadoDetalhe, ChamadoResposta
 from app.schemas.comum import Pagina
+from app.schemas.mensagem import MarcarLidas, MensagemCriar, MensagemResposta, NaoLidas
 from app.services import chamados as servico
+from app.services import mensagens as conversa
 
 router = APIRouter(prefix="/chamados", tags=["Chamados"])
 
@@ -65,3 +67,32 @@ def atualizar_status(
 ):
     """Aguardando → em atendimento → resolvido. Só o admin reabre (resolvido → aguardando)."""
     return servico.atualizar_status(sessao, usuario, chamado_id, dados.status)
+
+
+@router.get("/{chamado_id}/mensagens", response_model=list[MensagemResposta])
+def listar_mensagens(
+    chamado_id: int,
+    sessao: SessaoDep,
+    usuario: UsuarioDep,
+    depois_de: Annotated[
+        int, Query(ge=0, description="Só as mensagens com id maior que este (as novas)")
+    ] = 0,
+):
+    """A conversa do chamado, da mais antiga para a mais nova (até 200 por vez)."""
+    return conversa.listar_mensagens(sessao, usuario, chamado_id, depois_de)
+
+
+@router.post(
+    "/{chamado_id}/mensagens",
+    response_model=MensagemResposta,
+    status_code=status.HTTP_201_CREATED,
+)
+def enviar_mensagem(chamado_id: int, dados: MensagemCriar, sessao: SessaoDep, usuario: UsuarioDep):
+    """Só o cliente dono e o técnico responsável escrevem, e só durante o atendimento."""
+    return conversa.enviar_mensagem(sessao, usuario, chamado_id, dados.texto)
+
+
+@router.post("/{chamado_id}/mensagens/lidas", response_model=NaoLidas)
+def marcar_lidas(chamado_id: int, dados: MarcarLidas, sessao: SessaoDep, usuario: UsuarioDep):
+    """O site chama ao mostrar a conversa, para zerar o aviso de mensagens novas."""
+    return NaoLidas(nao_lidas=conversa.marcar_lidas(sessao, usuario, chamado_id, dados.ultima_id))

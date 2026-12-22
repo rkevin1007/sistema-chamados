@@ -11,7 +11,7 @@ import { useChamados } from "@/lib/chamados";
 import { codigo, formatarData, tempoDecorrido } from "@/lib/format";
 import { useAgora } from "@/lib/hooks";
 import { primeiroNome } from "@/lib/perfil";
-import { situacao } from "@/lib/regras";
+import { avisoDeMensagens, situacao } from "@/lib/regras";
 import { useUsuario } from "@/lib/sessao";
 import { PROBLEMAS } from "./problemas";
 
@@ -100,9 +100,10 @@ export function MeusChamados() {
 function Acompanhamento({ chamado, destacado }: { chamado: Chamado; destacado: boolean }) {
   const agora = useAgora();
   const { titulo, detalhe } = situacao(chamado, useUsuario());
+  const novas = avisoDeMensagens(chamado.nao_lidas);
   return (
     <Link
-      href={`/chamados/${chamado.id}`}
+      href={`/chamados/${chamado.id}${chamado.status === "em_andamento" ? "#conversa" : ""}`}
       className={clsx(
         "group block rounded-2xl bg-folha p-5 transition-shadow hover:shadow-[0_12px_32px_-12px_var(--sombra)] sm:p-7",
         destacado && "animate-brilho",
@@ -114,13 +115,18 @@ function Acompanhamento({ chamado, destacado }: { chamado: Chamado; destacado: b
           {codigo(chamado.id)}, {tempoDecorrido(chamado.criado_em, agora)}
         </span>
       </p>
+      {novas && (
+        <p className="mt-3 inline-flex h-7 items-center rounded-md bg-destaque px-2.5 text-nota font-semibold text-white">
+          {novas}
+        </p>
+      )}
       <h2 className="mt-3 text-[1.375rem] leading-tight font-bold tracking-tight">{titulo}</h2>
       <p className="mt-1 text-texto-2">{detalhe}</p>
       <div className="mt-6">
         <Trajeto status={chamado.status} />
       </div>
       <p className="mt-5 inline-flex items-center gap-1 font-semibold text-ligacao group-hover:underline group-hover:underline-offset-4">
-        Ver detalhes
+        {chamado.status === "em_andamento" ? "Abrir conversa" : "Ver detalhes"}
         <ChevronRight className="size-4.5" aria-hidden />
       </p>
     </Link>
@@ -131,10 +137,10 @@ function ListaProblemas() {
   return (
     <Folha className="overflow-hidden">
       <ul className="divide-y divide-linha">
-        {PROBLEMAS.map(({ tipo, rotulo, icone: Icone }) => (
-          <li key={tipo}>
+        {PROBLEMAS.map(({ categoria, rotulo, icone: Icone }) => (
+          <li key={categoria}>
             <Link
-              href={`/cliente/novo?tipo=${tipo}`}
+              href={`/cliente/novo?tipo=${categoria}`}
               className="flex min-h-14 items-center gap-3.5 px-4 font-semibold transition-colors -outline-offset-2 hover:bg-hover"
             >
               <Icone className="size-5 text-ligacao" aria-hidden />

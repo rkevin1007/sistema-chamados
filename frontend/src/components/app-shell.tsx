@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   ListChecks,
   LogOut,
+  MessageCircle,
   Plus,
   Search,
   Table2,
@@ -128,19 +129,23 @@ type ItemMenu = {
   contador?: number;
   /** Explica o número para quem usa leitor de tela. */
   sentido?: string;
+  /** Mensagens de conversa ainda não lidas. */
+  novas?: number;
 };
 
 function useItensMenu(usuario: Usuario | null | undefined): ItemMenu[] {
   const { chamados } = useChamados();
   const lista = chamados ?? [];
   const aguardando = lista.filter((c) => c.status === "aberto").length;
+  const novas = lista.reduce((soma, c) => soma + c.nao_lidas, 0);
   const fila: ItemMenu = {
-    rotulo: "Fila de atendimento",
+    rotulo: "Atendimento",
     curto: "Fila",
     href: "/tecnico",
     icone: ListChecks,
     contador: aguardando,
     sentido: "aguardando",
+    novas,
   };
 
   if (usuario?.perfil === "cliente") {
@@ -152,6 +157,7 @@ function useItensMenu(usuario: Usuario | null | undefined): ItemMenu[] {
         icone: Inbox,
         contador: lista.filter((c) => c.status !== "resolvido").length,
         sentido: "em aberto",
+        novas,
       },
     ];
   }
@@ -238,10 +244,26 @@ function MenuLateral() {
   );
 }
 
+/** Balão com o número de mensagens não lidas. */
+function AvisoNovas({ quantidade, className }: { quantidade: number; className: string }) {
+  return (
+    <span
+      className={clsx(
+        "flex h-5 items-center gap-1 rounded-full px-1.5 text-[0.75rem] leading-none font-bold tabular-nums",
+        className,
+      )}
+    >
+      <MessageCircle className="size-3" strokeWidth={3} aria-hidden />
+      {quantidade}
+      <span className="sr-only"> {quantidade === 1 ? "mensagem nova" : "mensagens novas"}</span>
+    </span>
+  );
+}
+
 /** O item da página atual tem a cor do fundo e encosta nela: menu e página viram uma peça só. */
 function LinksMenu({ ativo }: { ativo: string | null }) {
   const itens = useItensMenu(useUsuario());
-  return itens.map(({ rotulo, href, icone: Icone, contador, sentido }) => {
+  return itens.map(({ rotulo, href, icone: Icone, contador, sentido, novas }) => {
     const selecionado = ativo === href;
     return (
       <Link
@@ -254,7 +276,8 @@ function LinksMenu({ ativo }: { ativo: string | null }) {
         )}
       >
         <Icone className={clsx("size-5", selecionado && "text-ligacao")} aria-hidden />
-        <span className="flex-1">{rotulo}</span>
+        <span className="flex-1 truncate">{rotulo}</span>
+        {!!novas && <AvisoNovas quantidade={novas} className={selecionado ? "bg-destaque text-white" : "bg-white text-[#3f3bc6]"} />}
         {!!contador && (
           <span className="tabular-nums">
             {contador}
@@ -280,7 +303,7 @@ function LinksCelular({ ativo }: { ativo: string | null }) {
   const itens = useItensMenu(usuario);
   return (
     <>
-      {itens.map(({ curto, href, icone: Icone, contador, sentido }) => (
+      {itens.map(({ curto, href, icone: Icone, contador, sentido, novas }) => (
         <Link key={href} href={href} aria-current={ativo === href ? "page" : undefined} className={classeCelular(ativo === href)}>
           <span className="relative">
             <Icone className="size-5.5" aria-hidden />
@@ -290,6 +313,7 @@ function LinksCelular({ ativo }: { ativo: string | null }) {
                 <span className="sr-only"> {sentido}</span>
               </span>
             )}
+            {!!novas && <AvisoNovas quantidade={novas} className="absolute -top-1.5 right-4 bg-alerta text-folha" />}
           </span>
           {curto}
         </Link>

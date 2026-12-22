@@ -1,4 +1,4 @@
-import type { Chamado, Prioridade, StatusChamado } from "./api";
+import type { Categoria, Chamado, Prioridade, StatusChamado } from "./api";
 
 // Os valores da API continuam os mesmos (aberto, em_andamento, resolvido).
 // Só o texto mostrado muda: "Aguardando" não se confunde com o botão "Abrir chamado".
@@ -35,6 +35,24 @@ export const PRIORIDADE: Record<
   },
 };
 
+/** O motivo do chamado. A dica aparece só para a equipe: por onde começar o atendimento. */
+export const CATEGORIA: Record<Categoria, { rotulo: string; dica: string }> = {
+  sem_internet: {
+    rotulo: "Sem internet",
+    dica: "Comece pela conversa: peça para reiniciar o roteador e contar quais luzes acendem.",
+  },
+  internet_lenta: {
+    rotulo: "Internet lenta",
+    dica: "Comece pela conversa: peça um teste de velocidade com o cabo ligado no roteador.",
+  },
+  configuracao: {
+    rotulo: "Ajuda para configurar",
+    dica: "Costuma se resolver só pela conversa, com o passo a passo.",
+  },
+  visita: { rotulo: "Visita técnica", dica: "Use a conversa para entender o serviço e combinar o melhor dia." },
+  outro: { rotulo: "Outro assunto", dica: "Use a conversa para entender melhor o pedido." },
+};
+
 export const ORDEM_PRIORIDADE: Prioridade[] = ["alta", "media", "baixa"];
 
 /** Alta prioridade primeiro; dentro da mesma prioridade, o mais antigo primeiro. */
@@ -58,6 +76,22 @@ const formatoData = new Intl.DateTimeFormat("pt-BR", {
 
 export function formatarData(iso: string) {
   return formatoData.format(Date.parse(iso)).replace(".", "");
+}
+
+const formatoHora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const formatoDia = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" });
+
+export function formatarHora(iso: string) {
+  return formatoHora.format(Date.parse(iso));
+}
+
+/** "Hoje", "Ontem" ou "20 de dezembro". */
+export function formatarDia(iso: string) {
+  const data = new Date(iso);
+  const ontem = new Date();
+  if (data.toDateString() === ontem.toDateString()) return "Hoje";
+  ontem.setDate(ontem.getDate() - 1);
+  return data.toDateString() === ontem.toDateString() ? "Ontem" : formatoDia.format(data);
 }
 
 /** "agora", "5 min", "3 h", "2 d". Recebe o "agora" para não ler o relógio na renderização do servidor. */

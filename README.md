@@ -30,11 +30,14 @@ Aqui, cada pedido vira um chamado com dono, responsável, prioridade e status. T
 | Ver chamados | só os próprios | todos | todos |
 | Assumir chamado | | se estiver sem técnico | qualquer um não resolvido |
 | Iniciar e resolver | | os seus | todos |
+| Conversar no chamado em atendimento | nos seus | nos seus | nos que assumir |
 | Reabrir chamado resolvido | | | ✅ |
 | Ver indicadores | | | ✅ |
 | Criar usuários, ativar e desativar | | | ✅ |
 
 O status segue sempre o mesmo caminho: **aguardando → em atendimento → resolvido**. Pular uma etapa é recusado pela API.
+
+Quando o técnico assume, abre uma conversa entre ele e o cliente dentro do próprio chamado. Muita coisa, como configurar o Wi-Fi, se resolve ali. O motivo escolhido pelo cliente ao abrir o chamado indica ao técnico por onde começar.
 
 O site também tem busca rápida (`Ctrl K`), filtros, exportação para CSV, tema claro e escuro e versão para celular.
 
@@ -131,6 +134,10 @@ erDiagram
     usuarios |o--o{ chamados : "atende (tecnico_id)"
     chamados ||--|{ historico_status : "tem"
     usuarios ||--o{ historico_status : "registra"
+    chamados ||--o{ mensagens : "tem"
+    usuarios ||--o{ mensagens : "escreve (autor_id)"
+    chamados ||--o{ leituras_conversa : "tem"
+    usuarios ||--o{ leituras_conversa : "leu até"
 
     usuarios {
         int id PK
@@ -145,6 +152,7 @@ erDiagram
         int id PK
         varchar titulo
         text descricao
+        varchar categoria "sem_internet, internet_lenta, configuracao, visita, outro"
         varchar prioridade "baixa, media, alta"
         varchar status "aberto, em_andamento, resolvido"
         int cliente_id FK
@@ -159,6 +167,18 @@ erDiagram
         varchar status_anterior "vazio na abertura"
         varchar status_novo
         datetime criado_em
+    }
+    mensagens {
+        int id PK
+        int chamado_id FK
+        int autor_id FK
+        text texto
+        datetime criado_em
+    }
+    leituras_conversa {
+        int chamado_id PK,FK
+        int usuario_id PK,FK
+        int ultima_lida_id "o que vem depois é não lido"
     }
 ```
 
@@ -190,6 +210,9 @@ frontend/      site em Next.js (tem README próprio)
 | `GET /chamados/{id}` | Detalhe com histórico | logado |
 | `POST /chamados/{id}/assumir` | Vira responsável pelo chamado | técnico, admin |
 | `PATCH /chamados/{id}/status` | Muda o status | técnico, admin |
+| `GET /chamados/{id}/mensagens?depois_de=` | Mensagens da conversa, ou só as novas | quem vê o chamado |
+| `POST /chamados/{id}/mensagens` | Envia uma mensagem | cliente dono, técnico responsável |
+| `POST /chamados/{id}/mensagens/lidas` | Marca a conversa como lida | quem vê o chamado |
 | `GET /usuarios` | Lista usuários | admin |
 | `POST /usuarios` | Cria usuário de qualquer perfil | admin |
 | `PATCH /usuarios/{id}` | Edita, ativa ou desativa | admin |
@@ -210,14 +233,14 @@ Os erros seguem sempre o formato `{"detail": "mensagem"}`:
 ## Testes
 
 ```powershell
-pytest                  # 58 testes da API, em um banco SQLite na memória
+pytest                  # 73 testes da API, em um banco SQLite na memória
 ruff check .            # qualidade do código
 ruff format --check .   # formatação
 ```
 
 No front, dentro de `frontend/`: `npm run lint` e `npm run build`.
 
-Os testes cobrem login, permissões de cada perfil, criação e busca de chamados, transições de status e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
+Os testes cobrem login, permissões de cada perfil, criação e busca de chamados, transições de status, conversa e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
 
 ## Decisões técnicas
 
@@ -230,10 +253,13 @@ Os testes cobrem login, permissões de cada perfil, criação e busca de chamado
 - **Histórico em tabela própria.** Além de mostrar quem fez o quê, é dele que sai o tempo médio de resolução.
 - **Alembic em vez de `create_all`.** Cada mudança no banco vira um arquivo versionado, que pode ser aplicado e desfeito.
 - **Indicadores com `GROUP BY`.** As contagens são feitas pelo MySQL, em poucas consultas, e não trazendo todos os chamados para o Python.
+- **Conversa por consulta periódica, sem WebSocket.** Com a conversa aberta, o site pede só as mensagens novas a cada 4 segundos. É simples e passa pelo mesmo caminho seguro das outras chamadas. Com muita gente conversando ao mesmo tempo, o próximo passo seria WebSocket.
 
 ## Limitações e próximos passos
 
 - Dois técnicos que assumirem o mesmo chamado no mesmo instante podem passar os dois pela verificação. O próximo passo é travar a linha com `SELECT ... FOR UPDATE`.
 - Sair apaga o cookie, mas o token em si vale até vencer (8 horas). Uma lista de tokens revogados resolveria.
-- Ainda não há limite de tentativas de login, recuperação de senha, comentários nem anexos nos chamados.
+- Ainda não há limite de tentativas de login, recuperação de senha nem envio de fotos na conversa.
+- As mensagens novas só aparecem com o site aberto: não há aviso por e-mail ou WhatsApp.
+- A visita técnica ainda é combinada por texto. O próximo passo é o agendamento, com confirmação do cliente.
 - O front não tem testes automatizados de tela.

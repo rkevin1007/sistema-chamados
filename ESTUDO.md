@@ -276,6 +276,8 @@ No computador os testes usam SQLite na memória, que é rápido. Na CI usam MySQ
 | Buscar o usuário a cada pedido | Confiar só no token | Desativar alguém vale na hora. Custa uma consulta simples |
 | Cookie `httpOnly` | `localStorage` | O JavaScript da página não lê o token |
 | 404 no chamado alheio | 403 | O 403 confirmaria que o chamado existe |
+| Buscar mensagens novas a cada 4 s | WebSocket | Muito mais simples, e 4 segundos bastam para um atendimento. O pedido leva o id da última mensagem que já está na tela, então a resposta é pequena |
+| Marcador de leitura por pessoa | Campo "lida" na mensagem | Cada um lê no seu tempo, e o chamado pode trocar de técnico |
 | Tabela de histórico | Só o status atual | Responde quem, quando e quanto tempo levou |
 | Desativar usuário | Apagar | Apagar quebraria os chamados e o histórico ligados a ele |
 | Status guardado como texto | `ENUM` do MySQL | Incluir um valor novo não exige mudar o tipo da coluna |
@@ -369,7 +371,7 @@ Para versionar o banco junto com o código. Qualquer pessoa roda `alembic upgrad
 Mudar a tela antes de a API responder e desfazer se ela recusar. Usei ao assumir e mudar o status. Não usaria numa ação crítica, como um pagamento.
 
 **25. Como você garante que o código funciona?**
-São 58 testes da API cobrindo login, permissões e transições, inclusive os casos que devem falhar. O GitHub Actions roda os testes num MySQL real, junto com lint e build, a cada push. E o Docker garante que o ambiente é o mesmo em qualquer computador.
+São 73 testes da API cobrindo login, permissões, transições e a conversa, inclusive os casos que devem falhar. O GitHub Actions roda os testes num MySQL real, junto com lint e build, a cada push. E o Docker garante que o ambiente é o mesmo em qualquer computador.
 
 ## 7. Exercícios
 
@@ -379,5 +381,5 @@ Do mais fácil para o mais difícil. Faça cada um numa branch e rode `pytest` n
 2. Em `/docs`, clique em *Authorize*, entre como cliente e tente `GET /usuarios`. Explique a resposta.
 3. Crie um filtro por técnico em `GET /chamados` (`?tecnico_id=2`) e um teste para ele.
 4. Adicione o campo `telefone` ao usuário: model, migração, schema e tela.
-5. Crie comentários no chamado: tabela, endpoints, permissões, testes e tela. Passa por todas as camadas.
+5. A conversa (`app/services/mensagens.py`) passa por todas as camadas: siga uma mensagem da tela até o banco. Depois, permita apagar a própria mensagem por até 1 minuto: endpoint, regra, testes e tela.
 6. Resolva a corrida ao assumir um chamado, usando `with_for_update()` do SQLAlchemy.

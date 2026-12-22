@@ -4,6 +4,7 @@
 export type Prioridade = "baixa" | "media" | "alta";
 export type StatusChamado = "aberto" | "em_andamento" | "resolvido";
 export type Perfil = "cliente" | "tecnico" | "admin";
+export type Categoria = "sem_internet" | "internet_lenta" | "configuracao" | "visita" | "outro";
 export type Ordenacao = "recentes" | "antigos" | "urgencia";
 
 export interface UsuarioResumo {
@@ -21,6 +22,7 @@ export interface Usuario extends UsuarioResumo {
 export interface ChamadoCriar {
   titulo: string;
   descricao: string;
+  categoria: Categoria;
   prioridade: Prioridade;
 }
 
@@ -29,8 +31,17 @@ export interface Chamado extends ChamadoCriar {
   status: StatusChamado;
   cliente: UsuarioResumo;
   tecnico: UsuarioResumo | null;
+  /** Mensagens da conversa que quem está logado ainda não leu. */
+  nao_lidas: number;
   criado_em: string; // ISO com fuso, ex.: 2026-12-18T13:00:00Z
   atualizado_em: string;
+}
+
+export interface Mensagem {
+  id: number;
+  texto: string;
+  autor: UsuarioResumo;
+  criado_em: string;
 }
 
 export interface Historico {
@@ -186,6 +197,14 @@ export const api = {
   assumir: (id: number) => requisicao<ChamadoDetalhe>(`/chamados/${id}/assumir`, json("POST")),
   atualizarStatus: (id: number, status: StatusChamado) =>
     requisicao<ChamadoDetalhe>(`/chamados/${id}/status`, json("PATCH", { status })),
+
+  // Conversa do chamado
+  listarMensagens: (id: number, depoisDe = 0) =>
+    requisicao<Mensagem[]>(`/chamados/${id}/mensagens${montarQuery({ depois_de: depoisDe })}`),
+  enviarMensagem: (id: number, texto: string) =>
+    requisicao<Mensagem>(`/chamados/${id}/mensagens`, json("POST", { texto })),
+  marcarLidas: (id: number, ultimaId: number) =>
+    requisicao<{ nao_lidas: number }>(`/chamados/${id}/mensagens/lidas`, json("POST", { ultima_id: ultimaId })),
 
   // Administração
   indicadores: () => requisicao<Indicadores>("/indicadores"),

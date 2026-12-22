@@ -15,7 +15,17 @@ from sqlalchemy.orm import Session
 
 from app.core.seguranca import gerar_hash_senha
 from app.db.session import SessionLocal
-from app.models import Chamado, HistoricoStatus, Perfil, Prioridade, StatusChamado, Usuario
+from app.models import (
+    Categoria,
+    Chamado,
+    HistoricoStatus,
+    LeituraConversa,
+    Mensagem,
+    Perfil,
+    Prioridade,
+    StatusChamado,
+    Usuario,
+)
 from app.models.tempo import agora_utc
 
 SENHA_DEMO = "demo12345"
@@ -28,11 +38,12 @@ USUARIOS = [
     ("João Pereira", "joao@demo.com", Perfil.cliente),
 ]
 
-# (cliente, título, descrição, prioridade, horas atrás, passos)
+# (cliente, categoria, título, descrição, prioridade, horas atrás, passos)
 # Cada passo: (quem fez, novo status, horas depois da abertura)
 CHAMADOS = [
     (
         "cliente@demo.com",
+        Categoria.sem_internet,
         "Estou sem internet desde cedo",
         "A luz LOS do roteador está vermelha desde as 7h. Já reiniciei duas vezes.",
         Prioridade.alta,
@@ -41,6 +52,7 @@ CHAMADOS = [
     ),
     (
         "joao@demo.com",
+        Categoria.internet_lenta,
         "Internet cai toda noite",
         "Depois das 20h a conexão cai a cada 10 minutos. Durante o dia funciona normal.",
         Prioridade.media,
@@ -49,6 +61,7 @@ CHAMADOS = [
     ),
     (
         "cliente@demo.com",
+        Categoria.internet_lenta,
         "Velocidade bem abaixo do plano",
         "Contratei 500 mega e o teste de velocidade mostra no máximo 80 mega no cabo.",
         Prioridade.media,
@@ -60,6 +73,7 @@ CHAMADOS = [
     ),
     (
         "joao@demo.com",
+        Categoria.configuracao,
         "Trocar senha do Wi-Fi",
         "Gostaria de ajuda para trocar o nome e a senha da rede Wi-Fi.",
         Prioridade.baixa,
@@ -71,6 +85,7 @@ CHAMADOS = [
     ),
     (
         "joao@demo.com",
+        Categoria.sem_internet,
         "Roteador reiniciando sozinho",
         "O roteador reinicia várias vezes por dia, as luzes apagam e voltam.",
         Prioridade.alta,
@@ -79,6 +94,7 @@ CHAMADOS = [
     ),
     (
         "cliente@demo.com",
+        Categoria.visita,
         "Agendar visita técnica",
         "Preciso mudar o roteador de cômodo e passar um cabo novo até o escritório.",
         Prioridade.baixa,
@@ -87,6 +103,7 @@ CHAMADOS = [
     ),
     (
         "joao@demo.com",
+        Categoria.sem_internet,
         "Sem sinal depois da chuva",
         "Depois do temporal de ontem a internet parou. O poste da rua foi atingido.",
         Prioridade.alta,
@@ -98,9 +115,40 @@ CHAMADOS = [
     ),
 ]
 
+# Título do chamado -> conversa: (quem escreveu, texto, horas depois da abertura)
+CONVERSAS = {
+    "Internet cai toda noite": [
+        ("tecnico@demo.com", "Oi, João! Quando cai, a luz de internet do roteador apaga?", 2.1),
+        ("joao@demo.com", "Oi! Fica piscando em vermelho por uns 2 minutos e volta.", 2.4),
+        (
+            "tecnico@demo.com",
+            "Obrigado. Hoje à noite, quando cair, tire o cabo da tomada por 30 segundos "
+            "e me conte se demorou mais para cair de novo.",
+            2.5,
+        ),
+        ("joao@demo.com", "Fiz isso ontem. Ficou bom até umas 22h e depois voltou a cair.", 25),
+    ],
+    "Trocar senha do Wi-Fi": [
+        ("tecnico@demo.com", "Oi, João! Você está em casa, conectado no Wi-Fi?", 3.1),
+        ("joao@demo.com", "Estou sim, pelo celular.", 3.2),
+        (
+            "tecnico@demo.com",
+            "Ótimo. Abra 192.168.0.1 no navegador e entre com a senha da etiqueta que fica "
+            "embaixo do roteador. Depois toque em Wi-Fi.",
+            3.3,
+        ),
+        ("joao@demo.com", "Achei! Troquei o nome e a senha, já conectei de novo. Obrigado!", 3.9),
+    ],
+    "Agendar visita técnica": [
+        ("bia@demo.com", "Oi, Maria! Quantos metros tem do roteador até o escritório?", 6.2),
+        ("cliente@demo.com", "Uns 12 metros, passando pelo corredor.", 7),
+        ("bia@demo.com", "Perfeito, levo o cabo. Qual dia fica melhor para você?", 7.5),
+    ],
+}
+
 
 def limpar(sessao: Session) -> None:
-    for modelo in (HistoricoStatus, Chamado, Usuario):
+    for modelo in (LeituraConversa, Mensagem, HistoricoStatus, Chamado, Usuario):
         sessao.execute(delete(modelo))
     sessao.commit()
 
@@ -115,12 +163,13 @@ def popular(sessao: Session) -> None:
     sessao.flush()  # gera os ids dos usuários
 
     agora = agora_utc()
-    for email, titulo, descricao, prioridade, horas_atras, passos in CHAMADOS:
+    for email, categoria, titulo, descricao, prioridade, horas_atras, passos in CHAMADOS:
         aberto_em = agora - timedelta(hours=horas_atras)
         cliente = usuarios[email]
         chamado = Chamado(
             titulo=titulo,
             descricao=descricao,
+            categoria=categoria,
             prioridade=prioridade,
             status=StatusChamado.aberto,
             cliente_id=cliente.id,
@@ -150,6 +199,26 @@ def popular(sessao: Session) -> None:
             chamado.tecnico_id = autor.id
             chamado.atualizado_em = quando
         sessao.add(chamado)
+        sessao.flush()  # gera o id do chamado, usado pelas mensagens
+        lido_ate: dict[int, int] = {}  # id do usuário -> última mensagem lida
+        for email_autor, texto, horas_depois in CONVERSAS.get(titulo, []):
+            mensagem = Mensagem(
+                chamado_id=chamado.id,
+                autor_id=usuarios[email_autor].id,
+                texto=texto,
+                criado_em=aberto_em + timedelta(hours=horas_depois),
+            )
+            sessao.add(mensagem)
+            sessao.flush()
+            lido_ate[mensagem.autor_id] = mensagem.id  # quem responde já leu o que veio antes
+        if chamado.status == StatusChamado.resolvido and lido_ate:
+            lido_ate = dict.fromkeys(lido_ate, max(lido_ate.values()))
+        for usuario_id, mensagem_id in lido_ate.items():
+            sessao.add(
+                LeituraConversa(
+                    chamado_id=chamado.id, usuario_id=usuario_id, ultima_lida_id=mensagem_id
+                )
+            )
     sessao.commit()
 
 

@@ -25,6 +25,8 @@ type Estado = {
   /** Muda o status na hora (atualização otimista) e desfaz se a API recusar. */
   alterarStatus: (c: Chamado, status: StatusChamado) => Promise<Chamado | null>;
   assumir: (c: Chamado) => Promise<Chamado | null>;
+  /** A conversa foi lida: tira o aviso na hora, sem esperar a próxima atualização da lista. */
+  zerarNaoLidas: (id: number) => void;
   /** Id do último chamado alterado, para destacar a linha na tela. */
   destaque: number | null;
 };
@@ -65,6 +67,10 @@ export function ChamadosProvider({ children }: { children: React.ReactNode }) {
       return existe ? lista.map((c) => (c.id === novo.id ? novo : c)) : [novo, ...lista];
     });
     setDestaque(novo.id);
+  }, []);
+
+  const zerarNaoLidas = useCallback((id: number) => {
+    setChamados((lista) => lista?.map((c) => (c.id === id && c.nao_lidas ? { ...c, nao_lidas: 0 } : c)) ?? lista);
   }, []);
 
   const executar = useCallback(
@@ -135,9 +141,10 @@ export function ChamadosProvider({ children }: { children: React.ReactNode }) {
       atualizarNaLista,
       alterarStatus,
       assumir,
+      zerarNaoLidas,
       destaque,
     }),
-    [chamados, total, erro, recarregar, atualizarNaLista, alterarStatus, assumir, destaque],
+    [chamados, total, erro, recarregar, atualizarNaLista, alterarStatus, assumir, zerarNaoLidas, destaque],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

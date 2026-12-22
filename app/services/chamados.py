@@ -1,10 +1,21 @@
 """Regras de negócio dos chamados: quem vê o quê, quem pode mudar o status e como."""
 
-from sqlalchemy import case, func, or_, select
+from collections.abc import Sequence
+
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.erros import Conflito, NaoEncontrado, SemPermissao
-from app.models import Chamado, HistoricoStatus, Perfil, Prioridade, StatusChamado, Usuario
+from app.models import (
+    Chamado,
+    HistoricoStatus,
+    LeituraConversa,
+    Mensagem,
+    Perfil,
+    Prioridade,
+    StatusChamado,
+    Usuario,
+)
 from app.schemas.chamado import ChamadoCriar
 
 ROTULO_STATUS = {
@@ -46,6 +57,43 @@ def _registrar_historico(
     chamado.historico.append(
         HistoricoStatus(usuario_id=usuario.id, status_anterior=anterior, status_novo=novo)
     )
+
+
+def participa_da_conversa(chamado: Chamado, usuario: Usuario) -> bool:
+    """A conversa é entre duas pessoas: o cliente dono do chamado e o técnico responsável."""
+    return usuario.id in (chamado.cliente_id, chamado.tecnico_id)
+
+
+def contar_nao_lidas(
+    sessao: Session, usuario: Usuario, chamados: Sequence[Chamado]
+) -> dict[int, int]:
+    """{id do chamado: mensagens não lidas}, numa consulta só para a lista inteira."""
+    ids = [c.id for c in chamados if participa_da_conversa(c, usuario)]
+    if not ids:
+        return {}
+    linhas = sessao.execute(
+        select(Mensagem.chamado_id, func.count())
+        .outerjoin(
+            LeituraConversa,
+            and_(
+                LeituraConversa.chamado_id == Mensagem.chamado_id,
+                LeituraConversa.usuario_id == usuario.id,
+            ),
+        )
+        .where(
+            Mensagem.chamado_id.in_(ids),
+            Mensagem.autor_id != usuario.id,
+            Mensagem.id > func.coalesce(LeituraConversa.ultima_lida_id, 0),
+        )
+        .group_by(Mensagem.chamado_id)
+    ).all()
+    return {chamado_id: quantidade for chamado_id, quantidade in linhas}
+
+
+def _preencher_nao_lidas(sessao: Session, usuario: Usuario, chamados: Sequence[Chamado]) -> None:
+    contagem = contar_nao_lidas(sessao, usuario, chamados)
+    for chamado in chamados:
+        chamado.nao_lidas = contagem.get(chamado.id, 0)
 
 
 def abrir_chamado(sessao: Session, cliente: Usuario, dados: ChamadoCriar) -> Chamado:
@@ -95,6 +143,7 @@ def listar_chamados(
         .offset((pagina - 1) * tamanho)
         .limit(tamanho)
     ).all()
+    _preencher_nao_lidas(sessao, usuario, itens)
     return list(itens), total
 
 
@@ -112,6 +161,7 @@ def buscar_chamado(sessao: Session, usuario: Usuario, chamado_id: int) -> Chamad
     # assim ninguém descobre quais números de chamado existem.
     if chamado is None or (usuario.perfil == Perfil.cliente and chamado.cliente_id != usuario.id):
         raise NaoEncontrado("Chamado não encontrado")
+    _preencher_nao_lidas(sessao, usuario, [chamado])
     return chamado
 
 

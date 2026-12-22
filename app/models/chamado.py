@@ -4,7 +4,7 @@ from sqlalchemy import DateTime, Enum, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-from app.models.enums import Prioridade, StatusChamado
+from app.models.enums import Categoria, Prioridade, StatusChamado
 from app.models.tempo import agora_utc
 from app.models.usuario import Usuario
 
@@ -17,6 +17,9 @@ class Chamado(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     titulo: Mapped[str] = mapped_column(String(150))
     descricao: Mapped[str] = mapped_column(Text)
+    categoria: Mapped[Categoria] = mapped_column(
+        Enum(Categoria, native_enum=False, length=20), default=Categoria.outro, index=True
+    )
     prioridade: Mapped[Prioridade] = mapped_column(
         Enum(Prioridade, native_enum=False, length=10), index=True
     )
@@ -33,6 +36,9 @@ class Chamado(Base):
         order_by="HistoricoStatus.id",
         cascade="all, delete-orphan",
     )
+
+    # Não é coluna: o service preenche com as mensagens que quem está logado ainda não leu.
+    nao_lidas = 0
 
 
 class HistoricoStatus(Base):
