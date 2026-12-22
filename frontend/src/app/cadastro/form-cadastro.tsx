@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CampoSenha } from "@/components/campo-senha";
 import { classeCampo } from "@/components/fundo-marca";
 import { Botao } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -49,31 +50,25 @@ export function FormCadastro() {
           <input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={classeCampo} />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block">
-            <span className="mb-1 block text-xs text-suave">Senha</span>
-            <input
-              required
-              type="password"
-              minLength={8}
-              autoComplete="new-password"
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              placeholder="8+ caracteres"
-              className={classeCampo}
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs text-suave">Repita a senha</span>
-            <input
-              required
-              type="password"
-              minLength={8}
-              autoComplete="new-password"
-              value={confirmacao}
-              onChange={(e) => setConfirmacao(e.target.value)}
-              className={classeCampo}
-            />
-          </label>
+          <CampoSenha
+            rotulo="Senha"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={senha}
+            onChange={(e) => setSenha(e.target.value)}
+            placeholder="8+ caracteres"
+            className={classeCampo}
+          />
+          <CampoSenha
+            rotulo="Repita a senha"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={confirmacao}
+            onChange={(e) => setConfirmacao(e.target.value)}
+            className={classeCampo}
+          />
         </div>
 
         {erro && (
