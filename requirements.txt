@@ -1,5 +1,7 @@
 # Dependências da API. Instale com: pip install -r requirements.txt
 fastapi==0.168.1
+# Abre, reduz e regrava as fotos da conversa.
+pillow==13.0.0
 # Fusos horários: o Windows e as imagens enxutas do Docker não trazem.
 tzdata==2026.6
 uvicorn[standard]==0.58.0

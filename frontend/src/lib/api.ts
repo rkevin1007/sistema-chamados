@@ -56,7 +56,10 @@ export interface Chamado extends ChamadoCriar {
 
 export interface Mensagem {
   id: number;
+  /** Pode vir vazio quando há foto. */
   texto: string;
+  /** Tamanho da foto, quando há uma. A imagem está em enderecoFoto(). */
+  foto: { largura: number; altura: number } | null;
   autor: UsuarioResumo;
   criado_em: string;
 }
@@ -161,7 +164,8 @@ async function requisicao<T>(caminho: string, init?: RequestInit): Promise<T> {
   try {
     resposta = await fetch(`/api${caminho}`, {
       ...init,
-      headers: { "Content-Type": "application/json", ...init?.headers },
+      // Com arquivo (FormData), o próprio navegador define o tipo.
+      headers: init?.body instanceof FormData ? undefined : { "Content-Type": "application/json", ...init?.headers },
       cache: "no-store",
     });
   } catch {
@@ -226,6 +230,13 @@ export const api = {
     requisicao<Mensagem[]>(`/chamados/${id}/mensagens${montarQuery({ depois_de: depoisDe })}`),
   enviarMensagem: (id: number, texto: string) =>
     requisicao<Mensagem>(`/chamados/${id}/mensagens`, json("POST", { texto })),
+  enviarFoto: (id: number, foto: File, texto: string) => {
+    const dados = new FormData();
+    dados.set("foto", foto);
+    dados.set("texto", texto);
+    return requisicao<Mensagem>(`/chamados/${id}/fotos`, { method: "POST", body: dados });
+  },
+  enderecoFoto: (id: number, mensagemId: number) => `/api/chamados/${id}/mensagens/${mensagemId}/foto`,
   marcarLidas: (id: number, ultimaId: number) =>
     requisicao<{ nao_lidas: number }>(`/chamados/${id}/mensagens/lidas`, json("POST", { ultima_id: ultimaId })),
 

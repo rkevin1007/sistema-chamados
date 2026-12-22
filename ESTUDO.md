@@ -293,6 +293,8 @@ No computador os testes usam SQLite na memória, que é rápido. Na CI usam MySQ
 | Buscar mensagens novas a cada 4 s | WebSocket | Muito mais simples, e 4 segundos bastam para um atendimento. O pedido leva o id da última mensagem que já está na tela, então a resposta é pequena |
 | Marcador de leitura por pessoa | Campo "lida" na mensagem | Cada um lê no seu tempo, e o chamado pode trocar de técnico |
 | Tabela de histórico | Só o status atual | Responde quem, quando e quanto tempo levou |
+| Foto guardada no banco | Pasta no servidor ou S3 | Já reduzida, é pequena. Grava junto com a mensagem e entra no mesmo backup |
+| Regravar a foto recebida | Guardar o arquivo como veio | O nome e o tipo do arquivo podem mentir. Abrir e gravar de novo garante que é uma imagem e apaga o GPS |
 | Visita em tabela própria | Um status "visita agendada" | O chamado continua em atendimento e a conversa segue aberta. A visita tem o próprio caminho: proposta, confirmada ou recusada |
 | Data da visita sem hora nem fuso | Data e hora em UTC | É um dia do calendário. Convertido para UTC, o dia 15 poderia virar 14 em outro fuso |
 | Desativar usuário | Apagar | Apagar quebraria os chamados e o histórico ligados a ele |

@@ -4,6 +4,7 @@ from sqlalchemy import DateTime, ForeignKey, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.models.foto import Foto
 from app.models.tempo import agora_utc
 from app.models.usuario import Usuario
 
@@ -22,6 +23,7 @@ class Mensagem(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora_utc)
 
     autor: Mapped[Usuario] = relationship()
+    foto: Mapped[Foto | None] = relationship(cascade="all, delete-orphan", passive_deletes=True)
 
 
 class LeituraConversa(Base):

@@ -110,7 +110,9 @@ def _preencher_ultima_mensagem(sessao: Session, chamados: Sequence[Chamado]) -> 
         .group_by(Mensagem.chamado_id)
     )
     mensagens = sessao.scalars(
-        select(Mensagem).where(Mensagem.id.in_(mais_recentes)).options(selectinload(Mensagem.autor))
+        select(Mensagem)
+        .where(Mensagem.id.in_(mais_recentes))
+        .options(selectinload(Mensagem.autor), selectinload(Mensagem.foto))
     )
     por_chamado = {m.chamado_id: m for m in mensagens}
     for chamado in chamados:

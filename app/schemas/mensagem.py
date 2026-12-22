@@ -12,11 +12,19 @@ class MensagemCriar(BaseModel):
     )
 
 
+class FotoResposta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    largura: int
+    altura: int
+
+
 class MensagemResposta(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     texto: str
+    foto: FotoResposta | None = Field(description="Tamanho da foto, quando a mensagem tem uma")
     autor: UsuarioResumo
     criado_em: DataHoraUTC
 

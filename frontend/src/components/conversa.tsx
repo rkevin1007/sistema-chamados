@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowDown, SendHorizontal } from "lucide-react";
+import { ArrowDown, ImagePlus, SendHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, ApiError, type Chamado, type Mensagem, type UsuarioResumo } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
@@ -10,11 +10,14 @@ import { useAtualizacaoAutomatica } from "@/lib/hooks";
 import { primeiroNome } from "@/lib/perfil";
 import { conversaDe } from "@/lib/regras";
 import { useUsuario } from "@/lib/sessao";
+import { Janela } from "./janela";
 import { Botao, classeCampo, Skeleton } from "./ui";
 
 const INTERVALO = 4_000;
 const LIMITE_POR_BUSCA = 200; // o mesmo da API
 const LIMITE_TEXTO = 2000;
+const LIMITE_FOTO = 12 * 1024 * 1024;
+const TIPOS_FOTO = ["image/jpeg", "image/png", "image/webp"];
 
 /** Junta as mensagens que chegaram com as que já estavam na tela, sem repetir e em ordem. */
 function unir(atuais: Mensagem[], novas: Mensagem[]) {
@@ -111,7 +114,7 @@ export function Conversa({
     if (responder) secao.current?.querySelector("textarea")?.focus({ preventScroll: true });
   }, [carregou, abrirPronta]);
 
-  const relato = { id: 0, texto: chamado.descricao, autor: chamado.cliente, criado_em: chamado.criado_em };
+  const relato: Mensagem = { id: 0, texto: chamado.descricao, foto: null, autor: chamado.cliente, criado_em: chamado.criado_em };
   const outro = usuario?.perfil === "cliente" ? chamado.tecnico : chamado.cliente;
 
   return (
@@ -143,7 +146,7 @@ export function Conversa({
               <Skeleton className="ml-auto h-10 w-1/2 rounded-2xl" />
             </div>
           ) : (
-            <Mensagens itens={[relato, ...(mensagens ?? [])]} usuario={usuario ?? null} />
+            <Mensagens chamadoId={chamado.id} itens={[relato, ...(mensagens ?? [])]} usuario={usuario ?? null} />
           )}
         </div>
         {temNova && (
@@ -187,10 +190,12 @@ export function Conversa({
 }
 
 function Mensagens({
+  chamadoId,
   itens,
   usuario,
 }: {
-  itens: { id: number; texto: string; autor: UsuarioResumo; criado_em: string }[];
+  chamadoId: number;
+  itens: Mensagem[];
   usuario: UsuarioResumo | null;
 }) {
   const souCliente = usuario?.perfil === "cliente";
@@ -217,19 +222,46 @@ function Mensagens({
                   {formatarHora(m.criado_em)}
                 </p>
               )}
-              <p
-                className={clsx(
-                  "max-w-[min(85%,34rem)] rounded-2xl px-4 py-2.5 whitespace-pre-wrap wrap-anywhere",
-                  meuLado ? "bg-tinta" : "bg-fundo",
+              <div className={clsx("max-w-[min(85%,34rem)] overflow-hidden rounded-2xl", meuLado ? "bg-tinta" : "bg-fundo")}>
+                {m.foto && (
+                  <Foto endereco={api.enderecoFoto(chamadoId, m.id)} {...m.foto} de={primeiroNome(m.autor.nome)} />
                 )}
-              >
-                {m.texto}
-              </p>
+                {m.texto && <p className="px-4 py-2.5 whitespace-pre-wrap wrap-anywhere">{m.texto}</p>}
+              </div>
             </div>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+/** A foto na conversa; clicar abre em tamanho maior. */
+function Foto({ endereco, largura, altura, de }: { endereco: string; largura: number; altura: number; de: string }) {
+  const [aberta, setAberta] = useState(false);
+  // <img> comum: a foto exige login, e o otimizador de imagens do Next não envia o cookie.
+  // O tamanho sai da proporção já conhecida: a conversa não pula quando a imagem chega.
+  const proporcao = largura / altura;
+  const imagem = (alturaMaxima: string, classe: string) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={endereco}
+      alt={`Foto enviada por ${de}`}
+      style={{ aspectRatio: proporcao, width: `min(${largura}px, ${alturaMaxima} * ${proporcao})` }}
+      className={clsx("h-auto max-w-full bg-trilho", classe)}
+    />
+  );
+  return (
+    <>
+      <button type="button" onClick={() => setAberta(true)} title="Ampliar foto" className="block -outline-offset-4">
+        {imagem("18rem", "")}
+      </button>
+      {aberta && (
+        <Janela titulo={`Foto enviada por ${de}`} aoFechar={() => setAberta(false)} className="max-w-5xl">
+          {imagem("70dvh", "mx-auto rounded-lg")}
+        </Janela>
+      )}
+    </>
   );
 }
 
@@ -247,15 +279,35 @@ function Resposta({
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [foto, setFoto] = useState<{ arquivo: File; previa: string } | null>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
+  const seletor = useRef<HTMLInputElement>(null);
+
+  // A prévia ocupa memória do navegador até ser liberada.
+  const previa = foto?.previa;
+  useEffect(() => () => void (previa && URL.revokeObjectURL(previa)), [previa]);
+
+  function escolher(arquivo: File | undefined) {
+    if (!arquivo) return;
+    if (!TIPOS_FOTO.includes(arquivo.type)) return setErro("Envie uma foto em JPG, PNG ou WebP.");
+    if (arquivo.size > LIMITE_FOTO) return setErro("A foto pode ter no máximo 12 MB.");
+    setErro(null);
+    setFoto({ arquivo, previa: URL.createObjectURL(arquivo) });
+    campo.current?.focus();
+  }
 
   async function enviar() {
-    if (enviando || !texto.trim()) return;
+    if (enviando || (!texto.trim() && !foto)) return;
     setEnviando(true);
     setErro(null);
     try {
-      aoEnviar(await api.enviarMensagem(chamadoId, texto.trim()));
+      aoEnviar(
+        foto
+          ? await api.enviarFoto(chamadoId, foto.arquivo, texto.trim())
+          : await api.enviarMensagem(chamadoId, texto.trim()),
+      );
       setTexto("");
+      setFoto(null);
     } catch (e) {
       // O texto fica no campo, para a pessoa não precisar escrever de novo.
       setErro(e instanceof ApiError ? e.message : "A mensagem não foi enviada. Tente de novo.");
@@ -279,7 +331,44 @@ function Resposta({
           {erro}
         </p>
       )}
+      {foto && (
+        <div className="mb-2 flex items-center gap-3 rounded-lg bg-fundo p-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={foto.previa} alt="Foto escolhida" className="size-14 rounded-md object-cover" />
+          <p className="min-w-0 flex-1 truncate text-texto-2">{foto.arquivo.name}</p>
+          <button
+            type="button"
+            onClick={() => setFoto(null)}
+            disabled={enviando}
+            aria-label="Remover foto"
+            className="flex size-10 items-center justify-center rounded-lg text-suave hover:bg-hover hover:text-texto"
+          >
+            <X className="size-5" />
+          </button>
+        </div>
+      )}
       <div className="flex items-end gap-2">
+        <input
+          ref={seletor}
+          type="file"
+          accept={TIPOS_FOTO.join(",")}
+          hidden
+          aria-label="Escolher foto"
+          onChange={(e) => {
+            escolher(e.target.files?.[0]);
+            e.target.value = ""; // permite escolher o mesmo arquivo de novo
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => seletor.current?.click()}
+          disabled={enviando}
+          aria-label="Enviar foto"
+          title="Enviar foto"
+          className="flex size-11 shrink-0 items-center justify-center rounded-lg text-suave transition-colors hover:bg-hover hover:text-texto disabled:opacity-50"
+        >
+          <ImagePlus className="size-5.5" />
+        </button>
         <textarea
           ref={campo}
           rows={1}
@@ -287,6 +376,13 @@ function Resposta({
           maxLength={LIMITE_TEXTO}
           readOnly={enviando}
           onChange={(e) => setTexto(e.target.value)}
+          onPaste={(e) => {
+            // Colar uma imagem (Ctrl+V) funciona como escolher o arquivo.
+            const colada = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
+            if (!colada) return;
+            e.preventDefault();
+            escolher(colada);
+          }}
           onKeyDown={(e) => {
             // Enter envia e Shift+Enter pula linha. No celular, o Enter só pula linha.
             const noCelular = window.matchMedia("(pointer: coarse)").matches;
@@ -298,7 +394,7 @@ function Resposta({
           placeholder="Escreva sua mensagem"
           className={clsx(classeCampo, "field-sizing-content h-auto! max-h-40 min-h-11 flex-1 resize-none py-2.5")}
         />
-        <Botao type="submit" className="h-11 shrink-0" carregando={enviando} disabled={!texto.trim()}>
+        <Botao type="submit" className="h-11 shrink-0" carregando={enviando} disabled={!texto.trim() && !foto}>
           {!enviando && <SendHorizontal className="size-4.5" aria-hidden />}
           <span className="max-sm:sr-only">Enviar</span>
         </Botao>

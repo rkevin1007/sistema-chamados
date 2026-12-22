@@ -39,7 +39,7 @@ export const PRIORIDADE: Record<
 export const CATEGORIA: Record<Categoria, { rotulo: string; dica: string }> = {
   sem_internet: {
     rotulo: "Sem internet",
-    dica: "Comece pela conversa: peça para reiniciar o roteador e contar quais luzes acendem.",
+    dica: "Comece pela conversa: peça para reiniciar o roteador e enviar uma foto das luzes.",
   },
   internet_lenta: {
     rotulo: "Internet lenta",

@@ -4,14 +4,16 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.erros import Conflito, SemPermissao
+from app.core.erros import Conflito, NaoEncontrado, SemPermissao
 from app.models import (
     Chamado,
+    Foto,
     LeituraConversa,
     Mensagem,
     StatusChamado,
     Usuario,
 )
+from app.services import fotos
 from app.services.chamados import buscar_chamado, contar_nao_lidas, participa_da_conversa
 
 LIMITE_POR_BUSCA = 200
@@ -26,7 +28,7 @@ def listar_mensagens(
         sessao.scalars(
             select(Mensagem)
             .where(Mensagem.chamado_id == chamado_id, Mensagem.id > depois_de)
-            .options(selectinload(Mensagem.autor))
+            .options(selectinload(Mensagem.autor), selectinload(Mensagem.foto))
             .order_by(Mensagem.id)
             .limit(LIMITE_POR_BUSCA)
         )
@@ -50,6 +52,30 @@ def enviar_mensagem(sessao: Session, usuario: Usuario, chamado_id: int, texto: s
     sessao.add(mensagem)
     sessao.commit()
     return mensagem
+
+
+def enviar_foto(
+    sessao: Session, usuario: Usuario, chamado_id: int, conteudo: bytes, texto: str
+) -> Mensagem:
+    chamado = buscar_chamado(sessao, usuario, chamado_id)
+    _verificar_se_pode_escrever(chamado, usuario)  # antes de gastar tempo com a imagem
+    foto = fotos.preparar(conteudo)
+    mensagem = Mensagem(chamado_id=chamado_id, texto=texto, autor=usuario, foto=foto)
+    sessao.add(mensagem)
+    sessao.commit()
+    return mensagem
+
+
+def ler_foto(sessao: Session, usuario: Usuario, chamado_id: int, mensagem_id: int) -> bytes:
+    buscar_chamado(sessao, usuario, chamado_id)  # 404 se o cliente não for o dono
+    dados = sessao.scalar(
+        select(Foto.dados)
+        .join(Mensagem, Mensagem.id == Foto.mensagem_id)
+        .where(Mensagem.id == mensagem_id, Mensagem.chamado_id == chamado_id)
+    )
+    if dados is None:
+        raise NaoEncontrado("Foto não encontrada")
+    return dados
 
 
 def marcar_lidas(sessao: Session, usuario: Usuario, chamado_id: int, ultima_id: int) -> int:

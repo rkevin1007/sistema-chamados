@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, File, Form, Query, Response, UploadFile, status
 
 from app.core.deps import ClienteDep, EquipeDep, SessaoDep, UsuarioDep
 from app.models import Prioridade, StatusChamado
@@ -92,6 +92,38 @@ def listar_mensagens(
 def enviar_mensagem(chamado_id: int, dados: MensagemCriar, sessao: SessaoDep, usuario: UsuarioDep):
     """Só o cliente dono e o técnico responsável escrevem, e só durante o atendimento."""
     return conversa.enviar_mensagem(sessao, usuario, chamado_id, dados.texto)
+
+
+@router.post(
+    "/{chamado_id}/fotos", response_model=MensagemResposta, status_code=status.HTTP_201_CREATED
+)
+def enviar_foto(
+    chamado_id: int,
+    foto: Annotated[UploadFile, File(description="JPG, PNG ou WebP, até 12 MB")],
+    sessao: SessaoDep,
+    usuario: UsuarioDep,
+    texto: Annotated[str, Form(max_length=2000)] = "",
+):
+    """Uma mensagem com foto. As regras de quem pode escrever são as mesmas do texto."""
+    return conversa.enviar_foto(sessao, usuario, chamado_id, foto.file.read(), texto.strip())
+
+
+@router.get(
+    "/{chamado_id}/mensagens/{mensagem_id}/foto",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}}}},
+)
+def ver_foto(chamado_id: int, mensagem_id: int, sessao: SessaoDep, usuario: UsuarioDep):
+    """A imagem em si. Só quem pode ver o chamado recebe."""
+    return Response(
+        conversa.ler_foto(sessao, usuario, chamado_id, mensagem_id),
+        media_type="image/jpeg",
+        # private: só o navegador da pessoa guarda. A foto de uma mensagem nunca muda.
+        headers={
+            "Cache-Control": "private, max-age=86400, immutable",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post("/{chamado_id}/mensagens/lidas", response_model=NaoLidas)

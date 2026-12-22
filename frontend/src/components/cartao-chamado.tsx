@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { CalendarCheck, CalendarClock, ChevronRight, MapPin } from "lucide-react";
+import { CalendarCheck, CalendarClock, ChevronRight, Image as ImageIcon, MapPin } from "lucide-react";
 import Link from "next/link";
 import type { Chamado } from "@/lib/api";
 import { CATEGORIA, codigo, tempoDecorrido } from "@/lib/format";
@@ -86,6 +86,12 @@ export function CartaoChamado({
               <span className="font-semibold text-texto">
                 {ultima.autor.id === usuario?.id ? "Você" : primeiroNome(ultima.autor.nome)}:
               </span>{" "}
+              {ultima.foto && (
+                <>
+                  <ImageIcon className="mr-1 inline size-4 align-[-0.2em]" aria-hidden />
+                  {ultima.texto ? <span className="sr-only">Foto: </span> : "Foto"}
+                </>
+              )}
               {ultima.texto}
             </>
           ) : (

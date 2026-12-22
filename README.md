@@ -30,7 +30,7 @@ Aqui, cada pedido vira um chamado com dono, responsável, prioridade e status. T
 | Ver chamados | só os próprios | todos | todos |
 | Assumir chamado | | se estiver sem técnico | qualquer um não resolvido |
 | Iniciar e resolver | | os seus | todos |
-| Conversar no chamado em atendimento | nos seus | nos seus | nos que assumir |
+| Conversar e enviar fotos no chamado em atendimento | nos seus | nos seus | nos que assumir |
 | Propor visita | | nos seus | nos que assumir |
 | Confirmar visita ou pedir outra data | ✅ | | |
 | Reabrir chamado resolvido | | | ✅ |
@@ -41,7 +41,7 @@ Aqui, cada pedido vira um chamado com dono, responsável, prioridade e status. T
 
 O status segue sempre o mesmo caminho: **aguardando → em atendimento → resolvido**. Pular uma etapa é recusado pela API.
 
-Quando o técnico assume, abre uma conversa entre ele e o cliente dentro do próprio chamado. Muita coisa, como configurar o Wi-Fi, se resolve ali. O motivo escolhido pelo cliente ao abrir o chamado indica ao técnico por onde começar.
+Quando o técnico assume, abre uma conversa entre ele e o cliente dentro do próprio chamado. Muita coisa, como configurar o Wi-Fi, se resolve ali. Dá para mandar fotos, por exemplo da luz vermelha do roteador. O motivo escolhido pelo cliente ao abrir o chamado indica ao técnico por onde começar.
 
 Quando a conversa não basta, o técnico propõe uma visita, com dia e período. O cliente confirma e informa o endereço, ou pede outra data. Cada passo também aparece na conversa.
 
@@ -152,6 +152,7 @@ erDiagram
     chamados ||--o{ leituras_conversa : "tem"
     usuarios ||--o{ leituras_conversa : "leu até"
     chamados ||--o{ visitas : "tem"
+    mensagens ||--o| fotos : "tem"
 
     usuarios {
         int id PK
@@ -195,6 +196,12 @@ erDiagram
         int chamado_id PK,FK
         int usuario_id PK,FK
         int ultima_lida_id "o que vem depois é não lido"
+    }
+    fotos {
+        int mensagem_id PK,FK
+        int largura
+        int altura
+        mediumblob dados "JPEG já reduzido"
     }
     visitas {
         int id PK
@@ -241,6 +248,8 @@ frontend/      site em Next.js (tem README próprio)
 | `PATCH /chamados/{id}/status` | Muda o status | técnico, admin |
 | `GET /chamados/{id}/mensagens?depois_de=` | Mensagens da conversa, ou só as novas | quem vê o chamado |
 | `POST /chamados/{id}/mensagens` | Envia uma mensagem | cliente dono, técnico responsável |
+| `POST /chamados/{id}/fotos` | Envia uma foto, com ou sem texto | cliente dono, técnico responsável |
+| `GET /chamados/{id}/mensagens/{id}/foto` | A imagem | quem vê o chamado |
 | `POST /chamados/{id}/mensagens/lidas` | Marca a conversa como lida | quem vê o chamado |
 | `POST /chamados/{id}/visita` | Propõe uma visita (ou muda a data) | técnico responsável |
 | `POST /chamados/{id}/visita/confirmar` | Confirma e informa o endereço | cliente dono |
@@ -262,6 +271,7 @@ Os erros seguem sempre o formato `{"detail": "mensagem"}`:
 | 403 | logado, mas sem permissão |
 | 404 | não existe (ou é de outro cliente) |
 | 409 | conflito: email repetido, transição de status inválida |
+| 413 | arquivo grande demais |
 | 422 | dados inválidos, com a lista de campos em `erros` |
 
 ## Testes
@@ -274,7 +284,7 @@ ruff format --check .   # formatação
 
 No front, dentro de `frontend/`: `npm run lint` e `npm run build`.
 
-Os testes cobrem login, senhas, permissões de cada perfil, criação e busca de chamados, transições de status, conversa, visitas e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
+Os testes cobrem login, senhas, permissões de cada perfil, criação e busca de chamados, transições de status, conversa, fotos, visitas e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
 
 ## Decisões técnicas
 
@@ -290,12 +300,14 @@ Os testes cobrem login, senhas, permissões de cada perfil, criação e busca de
 - **Alembic em vez de `create_all`.** Cada mudança no banco vira um arquivo versionado, que pode ser aplicado e desfeito.
 - **Indicadores com `GROUP BY`.** As contagens são feitas pelo MySQL, em poucas consultas, e não trazendo todos os chamados para o Python.
 - **Conversa por consulta periódica, sem WebSocket.** Com a conversa aberta, o site pede só as mensagens novas a cada 4 segundos. É simples e passa pelo mesmo caminho seguro das outras chamadas. Com muita gente conversando ao mesmo tempo, o próximo passo seria WebSocket.
+- **Foto regravada antes de guardar.** A API abre a imagem, reduz e grava outra em JPEG. O que não é imagem não passa, e a localização (GPS) que o celular esconde na foto é descartada. Ela só abre para quem pode ver o chamado.
+- **Foto no banco, e não em uma pasta.** Depois de reduzida ela tem poucas centenas de KB, é gravada na mesma transação da mensagem e entra no mesmo backup. Com muito volume, o próximo passo seria um serviço de arquivos, como o S3.
 - **Visita em tabela própria, sem criar um novo status.** O chamado continua "em atendimento" enquanto a visita vai de proposta a confirmada. Remarcar cria outra linha, então o histórico das datas não se perde.
 
 ## Limitações e próximos passos
 
 - Dois técnicos que assumirem o mesmo chamado no mesmo instante podem passar os dois pela verificação. O próximo passo é travar a linha com `SELECT ... FOR UPDATE`.
 - Sair apaga o cookie, mas o token em si vale até vencer (8 horas) ou até a senha mudar. Uma lista de tokens revogados resolveria.
-- Ainda não há limite de tentativas de login nem envio de fotos na conversa.
+- Ainda não há limite de tentativas de login.
 - As mensagens novas só aparecem com o site aberto: não há aviso por e-mail ou WhatsApp.
 - O front não tem testes automatizados de tela.

@@ -27,6 +27,19 @@ app.add_middleware(
 )
 
 
+# Uma foto de 12 MB mais os outros campos do formulário.
+CORPO_MAXIMO = 13 * 1024 * 1024
+
+
+@app.middleware("http")
+async def limitar_corpo(requisicao: Request, seguir):
+    """Recusa um envio enorme pelo tamanho declarado, antes de receber o arquivo."""
+    tamanho = requisicao.headers.get("content-length", "0")
+    if not tamanho.isdigit() or int(tamanho) > CORPO_MAXIMO:
+        return JSONResponse(status_code=413, content={"detail": "O arquivo é grande demais"})
+    return await seguir(requisicao)
+
+
 @app.exception_handler(ErroDeNegocio)
 def tratar_erro_de_negocio(_: Request, erro: ErroDeNegocio) -> JSONResponse:
     # Mesmo formato do HTTPException do FastAPI: {"detail": "..."}

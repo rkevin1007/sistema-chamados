@@ -8,8 +8,10 @@ As contas de demonstração (senha "demo12345") estão no README.
 """
 
 import argparse
+import io
 from datetime import timedelta
 
+from PIL import Image, ImageDraw
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -18,6 +20,7 @@ from app.db.session import SessionLocal
 from app.models import (
     Categoria,
     Chamado,
+    Foto,
     HistoricoStatus,
     LeituraConversa,
     Mensagem,
@@ -30,7 +33,7 @@ from app.models import (
     Visita,
 )
 from app.models.tempo import agora_utc, hoje
-from app.services import visitas
+from app.services import fotos, visitas
 
 SENHA_DEMO = "demo12345"
 
@@ -179,8 +182,27 @@ VISITAS = {
 }
 
 
+def desenhar_roteador() -> bytes:
+    """Uma "foto" de exemplo: roteador com a luz de internet vermelha."""
+    imagem = Image.new("RGB", (1200, 800), "#c9b79c")
+    desenho = ImageDraw.Draw(imagem)
+    desenho.rectangle((0, 0, 1200, 430), fill="#e9e4da")
+    for x in (330, 870):
+        desenho.rounded_rectangle((x - 14, 130, x + 14, 480), 14, fill="#1d1f24")
+    desenho.rounded_rectangle((210, 400, 990, 620), 36, fill="#2a2d34")
+    desenho.rounded_rectangle((210, 400, 990, 440), 20, fill="#363a43")
+    for i, cor in enumerate(("#4ade80", "#4ade80", "#ff3b30", "#4b4f59", "#4ade80")):
+        x = 330 + i * 135
+        if cor == "#ff3b30":
+            desenho.ellipse((x - 34, 496, x + 34, 564), fill="#5c2526")
+        desenho.ellipse((x - 14, 516, x + 14, 544), fill=cor)
+    saida = io.BytesIO()
+    imagem.save(saida, "PNG")
+    return saida.getvalue()
+
+
 def limpar(sessao: Session) -> None:
-    for modelo in (LeituraConversa, Mensagem, Visita, HistoricoStatus, Chamado, Usuario):
+    for modelo in (LeituraConversa, Foto, Mensagem, Visita, HistoricoStatus, Chamado, Usuario):
         sessao.execute(delete(modelo))
     sessao.commit()
 
@@ -251,6 +273,8 @@ def popular(sessao: Session) -> None:
                 texto=texto.replace("{visita}", texto_visita),
                 criado_em=aberto_em + timedelta(hours=horas_depois),
             )
+            if texto.startswith("Oi! Fica piscando em vermelho"):
+                mensagem.foto = fotos.preparar(desenhar_roteador())
             sessao.add(mensagem)
             sessao.flush()
             lido_ate[mensagem.autor_id] = mensagem.id  # quem responde já leu o que veio antes

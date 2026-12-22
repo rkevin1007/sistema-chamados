@@ -9,6 +9,7 @@ from app.models.enums import (
     SituacaoVisita,
     StatusChamado,
 )
+from app.models.foto import Foto
 from app.models.mensagem import LeituraConversa, Mensagem
 from app.models.usuario import Usuario
 from app.models.visita import Visita
@@ -16,6 +17,7 @@ from app.models.visita import Visita
 __all__ = [
     "Categoria",
     "Chamado",
+    "Foto",
     "HistoricoStatus",
     "LeituraConversa",
     "Mensagem",
