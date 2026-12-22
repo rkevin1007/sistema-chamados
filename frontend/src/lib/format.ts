@@ -2,38 +2,35 @@ import type { Chamado, Prioridade, StatusChamado } from "./api";
 
 // Os valores da API continuam os mesmos (aberto, em_andamento, resolvido).
 // Só o texto mostrado muda: "Aguardando" não se confunde com o botão "Abrir chamado".
-// cor = ícone e texto; barra = gráficos. As classes seguem o tema claro/escuro.
-export const STATUS: Record<StatusChamado, { rotulo: string; cor: string; barra: string }> = {
-  aberto: { rotulo: "Aguardando", cor: "text-suave", barra: "bg-suave" },
-  em_andamento: { rotulo: "Em atendimento", cor: "text-destaque", barra: "bg-destaque" },
-  resolvido: { rotulo: "Resolvido", cor: "text-sucesso", barra: "bg-sucesso" },
+// cor = ícone; tinta = etiqueta (fundo + texto). As classes seguem o tema claro/escuro.
+export const STATUS: Record<StatusChamado, { rotulo: string; cor: string; tinta: string }> = {
+  aberto: { rotulo: "Aguardando", cor: "text-suave", tinta: "bg-hover text-texto-2" },
+  em_andamento: { rotulo: "Em atendimento", cor: "text-ligacao", tinta: "bg-tinta text-ligacao" },
+  resolvido: { rotulo: "Resolvido", cor: "text-sucesso", tinta: "bg-sucesso-tinta text-sucesso" },
 };
 
 export const ORDEM_STATUS: StatusChamado[] = ["aberto", "em_andamento", "resolvido"];
 
 export const PRIORIDADE: Record<
   Prioridade,
-  { rotulo: string; descricao: string; cor: string; barra: string; peso: number }
+  { rotulo: string; descricao: string; cor: string; peso: number }
 > = {
   baixa: {
     rotulo: "Baixa",
     descricao: "Dúvidas e pedidos sem urgência",
-    cor: "text-apagado",
-    barra: "bg-apagado",
+    cor: "text-suave",
     peso: 1,
   },
   media: {
     rotulo: "Média",
     descricao: "Lenta ou instável, mas funcionando",
     cor: "text-texto-2",
-    barra: "bg-texto-2",
     peso: 2,
   },
   alta: {
     rotulo: "Alta",
     descricao: "Sem internet ou serviço parado",
     cor: "text-alerta",
-    barra: "bg-alerta",
     peso: 3,
   },
 };

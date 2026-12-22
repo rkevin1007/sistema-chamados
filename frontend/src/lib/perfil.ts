@@ -2,28 +2,24 @@ import type { Perfil } from "./api";
 
 export type { Perfil };
 
-/** Textos e cores de cada perfil. Quem está logado vem da API (GET /auth/me). */
-export const PERFIS: Record<Perfil, { rotulo: string; inicio: string; descricao: string; cor: string }> =
-  {
-    cliente: {
-      rotulo: "Cliente",
-      inicio: "/cliente",
-      descricao: "Abre chamados e acompanha o atendimento.",
-      cor: "from-sky-400 to-blue-600",
-    },
-    tecnico: {
-      rotulo: "Técnico",
-      inicio: "/tecnico",
-      descricao: "Assume chamados da fila e atualiza o status.",
-      cor: "from-[#8d8cff] to-destaque-forte",
-    },
-    admin: {
-      rotulo: "Administrador",
-      inicio: "/admin",
-      descricao: "Acompanha indicadores e gerencia usuários.",
-      cor: "from-blue-500 to-indigo-700",
-    },
-  };
+/** Textos de cada perfil. Quem está logado vem da API (GET /auth/me). */
+export const PERFIS: Record<Perfil, { rotulo: string; inicio: string; descricao: string }> = {
+  cliente: {
+    rotulo: "Cliente",
+    inicio: "/cliente",
+    descricao: "Abre chamados e acompanha o atendimento",
+  },
+  tecnico: {
+    rotulo: "Técnico",
+    inicio: "/tecnico",
+    descricao: "Assume chamados da fila e resolve",
+  },
+  admin: {
+    rotulo: "Administrador",
+    inicio: "/admin",
+    descricao: "Vê os indicadores e gerencia usuários",
+  },
+};
 
 /** "Maria Souza" -> "MS" */
 export function iniciais(nome: string) {

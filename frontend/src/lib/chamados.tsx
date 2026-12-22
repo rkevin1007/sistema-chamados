@@ -5,6 +5,7 @@ import { useToast } from "@/components/toast";
 import { api, ApiError, type Chamado, type StatusChamado } from "./api";
 import { codigo, STATUS } from "./format";
 import { useAtualizacaoAutomatica } from "./hooks";
+import { useUsuario } from "./sessao";
 
 // Lista de chamados compartilhada pelas telas internas (menu lateral, fila,
 // "meus chamados", busca rápida). A API já filtra pelo perfil: o cliente
@@ -38,6 +39,7 @@ export function useChamados() {
 
 export function ChamadosProvider({ children }: { children: React.ReactNode }) {
   const notificar = useToast();
+  const usuario = useUsuario();
   const [chamados, setChamados] = useState<Chamado[] | null>(null);
   const [total, setTotal] = useState(0);
   const [erro, setErro] = useState<ApiError | null>(null);
@@ -111,12 +113,16 @@ export function ChamadosProvider({ children }: { children: React.ReactNode }) {
     (chamado: Chamado) =>
       executar(
         chamado,
-        { ...chamado, status: chamado.status === "aberto" ? "em_andamento" : chamado.status },
+        {
+          ...chamado,
+          status: chamado.status === "aberto" ? "em_andamento" : chamado.status,
+          tecnico: usuario ?? chamado.tecnico,
+        },
         () => api.assumir(chamado.id),
         (c) => `Você assumiu o ${codigo(c.id)}`,
         "Não foi possível assumir o chamado",
       ),
-    [executar],
+    [executar, usuario],
   );
 
   const valor = useMemo<Estado>(

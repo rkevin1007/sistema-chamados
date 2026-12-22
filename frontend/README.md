@@ -25,7 +25,7 @@ Se a API estiver em outro endereço, crie `frontend/.env.local` com `API_URL=htt
 | Caminho | Quem usa |
 | --- | --- |
 | `/` e `/cadastro` | quem ainda não entrou |
-| `/cliente` | cliente |
+| `/cliente` e `/cliente/novo` | cliente |
 | `/tecnico` | técnico e administrador |
 | `/chamados/[id]` | todos (o cliente, só os próprios) |
 | `/admin`, `/admin/chamados`, `/admin/usuarios` | administrador |
@@ -35,10 +35,9 @@ Se a API estiver em outro endereço, crie `frontend/.env.local` com `API_URL=htt
 | Tecla | O que faz |
 | --- | --- |
 | `Ctrl K` | Busca rápida por número ou título |
-| `N` | Novo chamado (cliente) |
+| `N` | Abre a página de novo chamado (cliente) |
 | `Ctrl Enter` | Envia o novo chamado |
-| `1` `2` `3` | Com o menu de status aberto, escolhe o status |
-| `Esc` | Fecha janelas e menus |
+| `Esc` | Fecha janelas |
 
 ## Estrutura
 

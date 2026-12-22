@@ -1,223 +1,227 @@
 "use client";
 
 import clsx from "clsx";
-import { ChevronDown, PartyPopper, SearchX } from "lucide-react";
+import { CircleCheckBig, Inbox, SearchX } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { FichaChamado } from "@/components/ficha-chamado";
 import { CampoBusca, FiltroPrioridade } from "@/components/filtros";
-import { IconePrioridade, IconeStatus } from "@/components/icones";
-import { BotaoProximoPasso, MenuStatus } from "@/components/menu-status";
-import { Avatar } from "@/components/pessoa";
-import { BarraPagina, EstadoVazio, ErroApi, Skeleton } from "@/components/ui";
-import type { Chamado, Prioridade, StatusChamado } from "@/lib/api";
-import { useChamados } from "@/lib/chamados";
-import { codigo, idade, ORDEM_STATUS, ordenarPorUrgencia, STATUS } from "@/lib/format";
-import { useAgora } from "@/lib/hooks";
+import { EtiquetaPrioridade } from "@/components/icones";
+import { Abas, Botao, CabecalhoPagina, ErroApi, EstadoVazio, Pagina, Skeleton, type Aba } from "@/components/ui";
+import type { Chamado, Prioridade, Usuario } from "@/lib/api";
+import { LIMITE_LISTA, useChamados } from "@/lib/chamados";
+import { codigo, idade, ordenarPorUrgencia } from "@/lib/format";
+import { useAgora, useTelaLarga } from "@/lib/hooks";
 import { useUsuario } from "@/lib/sessao";
 
+type AbaFila = "aguardando" | "comigo" | "equipe" | "resolvidos";
+
+const ORDEM_ABAS: AbaFila[] = ["aguardando", "comigo", "equipe", "resolvidos"];
+const ROTULO_ABA: Record<AbaFila, string> = {
+  aguardando: "Aguardando",
+  comigo: "Comigo",
+  equipe: "Com a equipe",
+  resolvidos: "Resolvidos",
+};
+const ABA_VAZIA: Record<AbaFila, { titulo: string; descricao: string }> = {
+  aguardando: { titulo: "Ninguém aguardando", descricao: "Os novos chamados dos clientes aparecem aqui sozinhos." },
+  comigo: { titulo: "Nada com você agora", descricao: "Assuma um chamado da aba Aguardando para começar." },
+  equipe: { titulo: "Ninguém mais em atendimento", descricao: "Aqui ficam os chamados assumidos pelos outros técnicos." },
+  resolvidos: { titulo: "Nenhum chamado resolvido", descricao: "Os atendimentos concluídos ficam guardados aqui." },
+};
+
+function abaDe(chamado: Chamado, usuario: Usuario | null | undefined): AbaFila {
+  if (chamado.status === "aberto") return "aguardando";
+  if (chamado.status === "resolvido") return "resolvidos";
+  return chamado.tecnico?.id === usuario?.id ? "comigo" : "equipe";
+}
+
 /**
- * Fila do técnico: chamados agrupados por status, como um quadro.
- * Quando o status muda, o chamado passa de um grupo para o outro e a linha pisca,
- * então dá para ver para onde ele foi.
+ * Mesa de atendimento: a fila à esquerda e o chamado escolhido à direita.
+ * A aba e o chamado ficam no endereço (?aba=comigo&chamado=12), então dá para
+ * recarregar a página ou mandar o link para alguém. No celular, tocar em um
+ * chamado abre a página dele.
  */
 export function FilaAtendimento() {
-  const { chamados, erro, carregando, recarregar, destaque } = useChamados();
+  const { chamados, total, erro, carregando, recarregar, destaque } = useChamados();
   const usuario = useUsuario();
-  const [soMeus, setSoMeus] = useState(false);
+  const parametros = useSearchParams();
+  const telaLarga = useTelaLarga();
   const [prioridade, setPrioridade] = useState<Prioridade | "todas">("todas");
   const [busca, setBusca] = useState("");
-  const [mostrarResolvidos, setMostrarResolvidos] = useState(false);
 
   const lista = chamados ?? [];
+  const idNoEndereco = Number(parametros.get("chamado")) || null;
+  const abaNoEndereco = ORDEM_ABAS.find((a) => a === parametros.get("aba"));
+  const chamadoNoEndereco = lista.find((c) => c.id === idNoEndereco);
+  const aba = abaNoEndereco ?? (chamadoNoEndereco ? abaDe(chamadoNoEndereco, usuario) : "aguardando");
+
+  function irPara(novaAba: AbaFila, chamado?: number) {
+    const novos = new URLSearchParams({ aba: novaAba });
+    if (chamado) novos.set("chamado", String(chamado));
+    window.history.replaceState(null, "", `?${novos}`);
+  }
+
   const termo = busca.trim().toLowerCase();
+  const filtrando = prioridade !== "todas" || termo !== "";
   const filtrados = lista
-    .filter((c) => !soMeus || c.tecnico?.id === usuario?.id)
     .filter((c) => prioridade === "todas" || c.prioridade === prioridade)
     .filter(
       (c) =>
         !termo ||
-        c.titulo.toLowerCase().includes(termo) ||
-        c.descricao.toLowerCase().includes(termo) ||
-        codigo(c.id).toLowerCase().includes(termo),
-    )
-    .sort(ordenarPorUrgencia);
+        [c.titulo, c.descricao, c.cliente.nome, codigo(c.id)].some((t) => t.toLowerCase().includes(termo)),
+    );
+  const daAba = filtrados
+    .filter((c) => abaDe(c, usuario) === aba)
+    // Resolvidos: o mais recente primeiro. Nas outras abas, o mais urgente primeiro.
+    .sort(aba === "resolvidos" ? (a, b) => Date.parse(b.atualizado_em) - Date.parse(a.atualizado_em) : ordenarPorUrgencia);
 
-  const pendentes = lista.filter((c) => c.status !== "resolvido").length;
-  const filtrando = soMeus || prioridade !== "todas" || termo !== "";
+  const abas: Aba<AbaFila>[] = ORDEM_ABAS.map((a) => {
+    const itens = filtrados.filter((c) => abaDe(c, usuario) === a);
+    const urgentes = a === "aguardando" ? itens.filter((c) => c.prioridade === "alta").length : 0;
+    return {
+      valor: a,
+      rotulo: ROTULO_ABA[a],
+      total: itens.length,
+      alerta: urgentes ? `${urgentes} ${urgentes === 1 ? "urgente" : "urgentes"}` : undefined,
+    };
+  });
+
+  const selecionado = idNoEndereco ?? daAba[0]?.id ?? null;
+
+  if (erro && !chamados) {
+    return (
+      <Pagina>
+        <ErroApi mensagem={erro.message} aoTentar={recarregar} />
+      </Pagina>
+    );
+  }
 
   return (
-    <>
-      <BarraPagina
-        trilha={
-          <>
-            <span className="font-medium text-texto">Fila de atendimento</span>
-            {!carregando && (
-              <span className="text-suave">
-                · {pendentes} {pendentes === 1 ? "pendente" : "pendentes"}
-              </span>
-            )}
-          </>
-        }
-      />
-
-      {/* Filtros */}
-      <div className="flex flex-col gap-2 border-b border-linha px-4 py-2.5 sm:flex-row sm:items-center sm:px-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => setSoMeus((v) => !v)}
-            aria-pressed={soMeus}
-            className={clsx(
-              "inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition",
-              soMeus
-                ? "border-destaque/40 bg-destaque/10 text-destaque"
-                : "border-linha text-suave hover:bg-hover hover:text-texto-2",
-            )}
-          >
-            {usuario && <Avatar usuario={usuario} tamanho="xs" />}
-            Só os meus
-          </button>
-          <FiltroPrioridade valor={prioridade} aoMudar={setPrioridade} />
+    <div className="flex min-h-0 flex-1 flex-col lg:h-dvh lg:flex-none">
+      <div className="space-y-4 px-4 pt-6 pb-4 sm:px-8 lg:px-6 lg:pt-7">
+        <CabecalhoPagina titulo="Fila de atendimento" />
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <Abas abas={abas} ativa={aba} aoMudar={(a) => irPara(a)} rotulo="Situação dos chamados" />
+          <div className="grid gap-2 sm:grid-cols-2 xl:flex">
+            <FiltroPrioridade valor={prioridade} aoMudar={setPrioridade} className="xl:w-52" />
+            <CampoBusca valor={busca} aoMudar={setBusca} placeholder="Título, cliente ou número" className="xl:w-64" />
+          </div>
         </div>
-        <div className="hidden flex-1 sm:block" />
-        <p className="hidden text-xs text-apagado xl:block">Ordenado por prioridade e tempo de espera</p>
-        <CampoBusca valor={busca} aoMudar={setBusca} />
+        {total > LIMITE_LISTA && (
+          <p className="text-nota text-suave">
+            Mostrando os {LIMITE_LISTA} chamados mais recentes de {total}.
+          </p>
+        )}
       </div>
 
-      {erro && !chamados ? (
-        <ErroApi mensagem={erro.message} aoTentar={recarregar} />
-      ) : carregando ? (
-        <div className="space-y-px p-4 sm:px-6">
-          {[1, 2, 3, 4].map((n) => (
-            <Skeleton key={n} className="h-11 w-full" />
-          ))}
-        </div>
-      ) : lista.length === 0 ? (
-        <EstadoVazio
-          className="my-auto"
-          icone={PartyPopper}
-          titulo="Fila vazia"
-          descricao="Nenhum chamado aberto ainda. Os novos chamados dos clientes aparecem aqui automaticamente."
-        />
-      ) : filtrados.length === 0 && filtrando ? (
-        <EstadoVazio
-          className="my-auto"
-          icone={SearchX}
-          titulo="Nenhum chamado com esses filtros"
-          descricao="Tente outra prioridade ou outro termo."
-        />
-      ) : (
-        <div className="pb-10">
-          {ORDEM_STATUS.map((status) => {
-            const doGrupo = filtrados.filter((c) => c.status === status);
-            const recolhido = status === "resolvido" && !mostrarResolvidos;
-            return (
-              <Grupo
-                key={status}
-                status={status}
-                total={doGrupo.length}
-                recolhido={recolhido}
-                aoAlternar={status === "resolvido" ? () => setMostrarResolvidos((v) => !v) : undefined}
-              >
-                {!recolhido &&
-                  (doGrupo.length === 0 ? (
-                    <p className="px-4 py-3 pl-11 text-xs text-apagado sm:px-6 sm:pl-12">
-                      {status === "aberto" ? "Ninguém aguardando. Bom trabalho!" : "Nenhum chamado aqui."}
-                    </p>
-                  ) : (
-                    doGrupo.map((c) => <Linha key={c.id} chamado={c} destacado={destaque === c.id} />)
-                  ))}
-              </Grupo>
-            );
-          })}
-        </div>
-      )}
-    </>
+      <div className="min-h-0 flex-1 lg:grid lg:grid-cols-[minmax(19rem,25rem)_1fr]">
+        {/* Fila */}
+        <section aria-label={ROTULO_ABA[aba]} className="min-h-0 px-4 pb-6 sm:px-8 lg:overflow-y-auto lg:pr-0 lg:pl-3">
+          {carregando ? (
+            <div className="space-y-2 lg:pr-3">
+              {[1, 2, 3, 4].map((n) => (
+                <Skeleton key={n} className="h-24 w-full" />
+              ))}
+            </div>
+          ) : daAba.length === 0 ? (
+            filtrando ? (
+              <EstadoVazio
+                icone={SearchX}
+                titulo="Nenhum chamado com esse filtro"
+                acao={
+                  <Botao
+                    variante="secundario"
+                    onClick={() => {
+                      setPrioridade("todas");
+                      setBusca("");
+                    }}
+                  >
+                    Limpar filtros
+                  </Botao>
+                }
+              />
+            ) : (
+              <EstadoVazio icone={aba === "aguardando" ? CircleCheckBig : Inbox} {...ABA_VAZIA[aba]} />
+            )
+          ) : (
+            <ul className="space-y-1 max-lg:space-y-2">
+              {daAba.map((c) => (
+                <ItemFila
+                  key={c.id}
+                  chamado={c}
+                  selecionado={telaLarga && c.id === selecionado}
+                  destacado={destaque === c.id}
+                  aoEscolher={telaLarga ? () => irPara(aba, c.id) : undefined}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Chamado escolhido (só em telas largas) */}
+        {telaLarga && (
+          <section aria-label="Chamado escolhido" className="min-h-0 overflow-y-auto bg-folha">
+            {selecionado ? (
+              <div className="max-w-3xl px-8 py-8 xl:px-10">
+                <FichaChamado
+                  key={selecionado}
+                  id={selecionado}
+                  // Mudou de situação: a tela acompanha o chamado até a nova aba.
+                  aoMudar={(c) => irPara(abaDe(c, usuario), c.id)}
+                />
+              </div>
+            ) : (
+              !carregando && <p className="p-10 text-suave">Escolha um chamado na lista para ver os detalhes.</p>
+            )}
+          </section>
+        )}
+      </div>
+    </div>
   );
 }
 
-function Grupo({
-  status,
-  total,
-  recolhido,
-  aoAlternar,
-  children,
+/** O item escolhido tem a cor da ficha e encosta nela, para ficar claro o que está aberto. */
+function ItemFila({
+  chamado,
+  selecionado,
+  destacado,
+  aoEscolher,
 }: {
-  status: StatusChamado;
-  total: number;
-  recolhido: boolean;
-  aoAlternar?: () => void;
-  children: React.ReactNode;
+  chamado: Chamado;
+  selecionado: boolean;
+  destacado: boolean;
+  /** Mostra ao lado, sem trocar de página. Sem isto, o link abre a página do chamado. */
+  aoEscolher?: () => void;
 }) {
-  const conteudo = (
-    <>
-      <IconeStatus status={status} />
-      <span className="font-medium text-texto-2">{STATUS[status].rotulo}</span>
-      <span className="text-apagado tabular-nums">{total}</span>
-      {aoAlternar && (
-        <span className="ml-auto flex items-center gap-1 text-apagado">
-          {recolhido ? "Mostrar" : "Esconder"}
-          <ChevronDown className={clsx("size-3.5 transition", !recolhido && "rotate-180")} />
-        </span>
-      )}
-    </>
-  );
-  const classe =
-    "flex h-9 w-full items-center gap-2.5 border-b border-linha bg-elevado/40 px-4 text-xs sm:px-6";
-
-  return (
-    <section>
-      {aoAlternar ? (
-        <button onClick={aoAlternar} className={clsx(classe, "hover:bg-elevado/70")} aria-expanded={!recolhido}>
-          {conteudo}
-        </button>
-      ) : (
-        <h2 className={classe}>{conteudo}</h2>
-      )}
-      {children}
-    </section>
-  );
-}
-
-function Linha({ chamado, destacado }: { chamado: Chamado; destacado: boolean }) {
   const agora = useAgora();
   return (
-    <div
-      className={clsx(
-        "group flex items-center gap-3 border-b border-linha-suave px-4 transition-colors hover:bg-hover/40 sm:px-6",
-        destacado && "animate-brilho",
-      )}
-    >
-      <MenuStatus chamado={chamado} alinhar="esquerda" className="-ml-1.5" />
-      <IconePrioridade prioridade={chamado.prioridade} />
-      <span className="hidden w-12 shrink-0 font-mono text-xs text-apagado sm:block">{codigo(chamado.id)}</span>
+    <li>
       <Link
         href={`/chamados/${chamado.id}`}
-        className="flex min-w-0 flex-1 items-baseline gap-3 overflow-hidden py-3"
-      >
-        <span className="max-w-full shrink-0 truncate text-[13px] font-medium text-texto">
-          {chamado.titulo}
-        </span>
-        <span className="hidden min-w-0 truncate text-xs text-apagado md:block">{chamado.descricao}</span>
-      </Link>
-      <span
-        className="hidden w-28 shrink-0 items-center gap-1.5 truncate text-xs text-suave lg:flex"
-        title={chamado.tecnico ? `Responsável: ${chamado.tecnico.nome}` : "Ninguém assumiu ainda"}
-      >
-        {chamado.tecnico ? (
-          <>
-            <Avatar usuario={chamado.tecnico} tamanho="xs" />
-            <span className="truncate">{chamado.tecnico.nome}</span>
-          </>
-        ) : (
-          <span className="text-apagado">Sem técnico</span>
+        aria-current={selecionado || undefined}
+        onClick={(e) => {
+          // Ctrl/⌘ + clique continua abrindo em outra aba do navegador.
+          if (!aoEscolher || e.ctrlKey || e.metaKey || e.shiftKey) return;
+          e.preventDefault();
+          aoEscolher();
+        }}
+        className={clsx(
+          "block rounded-xl px-4 py-3.5 transition-colors max-lg:bg-folha lg:rounded-r-none",
+          selecionado ? "bg-folha" : "lg:hover:bg-hover",
+          destacado && "animate-brilho",
         )}
-      </span>
-      <span className="w-10 shrink-0 text-right text-xs text-apagado tabular-nums" title="Tempo desde a abertura">
-        {idade(chamado.criado_em, agora)}
-      </span>
-      <span className="flex w-24 shrink-0 justify-end max-sm:hidden">
-        <BotaoProximoPasso chamado={chamado} tamanho="sm" curto className="w-24" />
-      </span>
-    </div>
+      >
+        <span className="flex items-start justify-between gap-4">
+          <span className="line-clamp-2 font-semibold wrap-anywhere">{chamado.titulo}</span>
+          <span className="shrink-0 text-nota leading-[1.375rem] text-suave tabular-nums">{idade(chamado.criado_em, agora)}</span>
+        </span>
+        <span className="mt-1.5 flex min-w-0 items-center gap-3 text-nota text-suave">
+          <EtiquetaPrioridade prioridade={chamado.prioridade} />
+          <span className="truncate">{chamado.cliente.nome}</span>
+        </span>
+      </Link>
+    </li>
   );
 }

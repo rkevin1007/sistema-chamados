@@ -117,8 +117,7 @@ export class ApiError extends Error {
   }
 }
 
-export const MENSAGEM_OFFLINE =
-  "Não foi possível conectar à API. Verifique se ela está rodando (uvicorn app.main:app).";
+export const MENSAGEM_OFFLINE = "O sistema está fora do ar no momento. Tente de novo em alguns instantes.";
 
 function montarQuery(filtros: Record<string, string | number | boolean | undefined>) {
   const params = new URLSearchParams();
@@ -158,7 +157,7 @@ async function requisicao<T>(caminho: string, init?: RequestInit): Promise<T> {
     mensagem = corpo.erros.map((e: { mensagem: string }) => e.mensagem).join("; ");
   }
   if (tipo === "offline" || (resposta.status >= 500 && !corpo)) {
-    throw new ApiError("offline", corpo?.detail ?? MENSAGEM_OFFLINE, resposta.status);
+    throw new ApiError("offline", MENSAGEM_OFFLINE, resposta.status);
   }
   throw new ApiError(tipo, mensagem || `Erro inesperado (${resposta.status})`, resposta.status);
 }

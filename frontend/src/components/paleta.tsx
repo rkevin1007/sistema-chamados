@@ -2,10 +2,9 @@
 
 import clsx from "clsx";
 import {
-  ArrowRight,
   Hash,
   Inbox,
-  LayoutGrid,
+  LayoutDashboard,
   ListChecks,
   Moon,
   Plus,
@@ -19,10 +18,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
-import { codigo } from "@/lib/format";
+import { codigo, STATUS } from "@/lib/format";
 import { useSessao } from "@/lib/sessao";
 import { alternarTema, useTema } from "@/lib/tema";
-import { IconePrioridade, IconeStatus } from "./icones";
+import { IconeStatus } from "./icones";
+import { Janela } from "./janela";
 import { Tecla } from "./ui";
 
 type Item = {
@@ -35,13 +35,7 @@ type Item = {
 };
 
 /** Busca rápida (Ctrl+K): encontra chamados pelo número ou texto e executa ações. */
-export function Paleta({
-  aoFechar,
-  aoNovoChamado,
-}: {
-  aoFechar: () => void;
-  aoNovoChamado: () => void;
-}) {
+export function Paleta({ aoFechar }: { aoFechar: () => void }) {
   const router = useRouter();
   const { usuario, sair } = useSessao();
   const perfil = usuario?.perfil;
@@ -87,10 +81,10 @@ export function Paleta({
 
   // Ações conforme o perfil.
   const acoes: (Item & { perfis: string[] })[] = [
-    { id: "novo", grupo: "Ações", rotulo: "Abrir novo chamado", icone: <Plus className="size-4" />, detalhe: "N", perfis: ["cliente"], executar: () => { aoFechar(); aoNovoChamado(); } },
+    { id: "novo", grupo: "Ações", rotulo: "Abrir novo chamado", icone: <Plus className="size-4" />, detalhe: "N", perfis: ["cliente"], executar: () => ir("/cliente/novo") },
     { id: "meus", grupo: "Ações", rotulo: "Ir para Meus chamados", icone: <Inbox className="size-4" />, perfis: ["cliente"], executar: () => ir("/cliente") },
     { id: "fila", grupo: "Ações", rotulo: "Ir para Fila de atendimento", icone: <ListChecks className="size-4" />, perfis: ["tecnico", "admin"], executar: () => ir("/tecnico") },
-    { id: "visao", grupo: "Ações", rotulo: "Ir para Visão geral", icone: <LayoutGrid className="size-4" />, perfis: ["admin"], executar: () => ir("/admin") },
+    { id: "visao", grupo: "Ações", rotulo: "Ir para Visão geral", icone: <LayoutDashboard className="size-4" />, perfis: ["admin"], executar: () => ir("/admin") },
     { id: "todos", grupo: "Ações", rotulo: "Ir para Todos os chamados", icone: <Table2 className="size-4" />, perfis: ["admin"], executar: () => ir("/admin/chamados") },
     { id: "usuarios", grupo: "Ações", rotulo: "Ir para Usuários", icone: <Users className="size-4" />, perfis: ["admin"], executar: () => ir("/admin/usuarios") },
     { id: "tema", grupo: "Ações", rotulo: tema === "escuro" ? "Mudar para modo claro" : "Mudar para modo escuro", icone: tema === "escuro" ? <Sun className="size-4" /> : <Moon className="size-4" />, perfis: ["cliente", "tecnico", "admin"], executar: () => { alternarTema(); aoFechar(); } },
@@ -118,13 +112,8 @@ export function Paleta({
       id: `c${c.id}`,
       grupo: "Chamados",
       rotulo: c.titulo,
-      icone: (
-        <span className="flex items-center gap-1.5">
-          <IconePrioridade prioridade={c.prioridade} />
-          <IconeStatus status={c.status} />
-        </span>
-      ),
-      detalhe: codigo(c.id),
+      icone: <IconeStatus status={c.status} decorativo />,
+      detalhe: `${STATUS[c.status].rotulo} · ${codigo(c.id)}`,
       executar: () => ir(`/chamados/${c.id}`),
     })),
   );
@@ -147,87 +136,67 @@ export function Paleta({
     } else if (e.key === "Enter") {
       e.preventDefault();
       void itens[selecionado]?.executar();
-    } else if (e.key === "Escape") {
-      aoFechar();
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[14vh]">
-      <div className="absolute inset-0 bg-veu backdrop-blur-[2px]" onClick={aoFechar} />
-      <div
-        role="dialog"
-        aria-label="Busca rápida"
-        className="animate-surgir relative w-full max-w-xl overflow-hidden rounded-xl border border-linha bg-elevado shadow-2xl shadow-sombra"
-      >
-        <div className="flex items-center gap-3 border-b border-linha px-4">
-          <Search className="size-4 text-suave" />
-          <input
-            autoFocus
-            value={busca}
-            onChange={(e) => {
-              setBusca(e.target.value);
-              setIndice(0);
-              setAviso(null);
-            }}
-            onKeyDown={aoTeclar}
-            placeholder="Busque um chamado pelo número ou título, ou digite um comando…"
-            className="h-12 flex-1 bg-transparent text-sm text-texto placeholder:text-apagado focus:outline-none"
-          />
-          <Tecla>Esc</Tecla>
-        </div>
-
-        {aviso && (
-          <p className="border-b border-linha bg-perigo/[0.06] px-4 py-2 text-[13px] text-perigo">
-            {aviso}
-          </p>
-        )}
-
-        <div ref={listaRef} className="max-h-80 overflow-y-auto p-1.5">
-          {itens.length === 0 && (
-            <p className="px-3 py-8 text-center text-[13px] text-suave">Nada encontrado para “{busca}”.</p>
-          )}
-          {itens.map((item, i) => {
-            const mostrarGrupo = i === 0 || itens[i - 1].grupo !== item.grupo;
-            return (
-              <div key={item.id}>
-                {mostrarGrupo && (
-                  <p className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-apagado">{item.grupo}</p>
-                )}
-                <button
-                  data-indice={i}
-                  onMouseMove={() => setIndice(i)}
-                  onClick={() => void item.executar()}
-                  className={clsx(
-                    "flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left text-[13px]",
-                    i === selecionado ? "bg-hover text-texto" : "text-texto-2",
-                  )}
-                >
-                  <span className="flex w-8 shrink-0 justify-center text-suave">{item.icone}</span>
-                  <span className="min-w-0 flex-1 truncate">{item.rotulo}</span>
-                  {item.detalhe &&
-                    (item.detalhe.length === 1 ? (
-                      <Tecla>{item.detalhe}</Tecla>
-                    ) : (
-                      <span className="font-mono text-xs text-apagado">{item.detalhe}</span>
-                    ))}
-                  {i === selecionado && <ArrowRight className="size-3.5 text-suave" />}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center gap-4 border-t border-linha px-4 py-2 text-[11px] text-apagado">
-          <span className="flex items-center gap-1.5">
-            <Tecla>↑</Tecla>
-            <Tecla>↓</Tecla> navegar
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Tecla>↵</Tecla> abrir
-          </span>
-        </div>
+    <Janela rapida titulo="Busca rápida" aoFechar={aoFechar} className="max-w-xl overflow-hidden">
+      <div className="flex items-center gap-3 border-b border-linha px-4">
+        <Search className="size-5 text-suave" aria-hidden />
+        <input
+          data-foco
+          value={busca}
+          onChange={(e) => {
+            setBusca(e.target.value);
+            setIndice(0);
+            setAviso(null);
+          }}
+          onKeyDown={aoTeclar}
+          placeholder="Número, título ou ação"
+          aria-label="Buscar por número, título ou ação"
+          className="h-14 min-w-0 flex-1 bg-transparent text-[1rem] outline-none"
+        />
+        <Tecla>Esc</Tecla>
       </div>
-    </div>
+
+      {aviso && (
+        <p role="alert" className="bg-perigo-tinta px-4 py-2.5 font-medium text-perigo">
+          {aviso}
+        </p>
+      )}
+
+      <div ref={listaRef} className="max-h-[min(26rem,60dvh)] overflow-y-auto p-2">
+        {itens.length === 0 && (
+          <p className="px-3 py-10 text-center text-suave">Nada encontrado para “{busca}”.</p>
+        )}
+        {itens.map((item, i) => {
+          const mostrarGrupo = i === 0 || itens[i - 1].grupo !== item.grupo;
+          return (
+            <div key={item.id}>
+              {mostrarGrupo && <p className="px-3 pt-3 pb-1.5 text-nota font-semibold text-suave">{item.grupo}</p>}
+              <button
+                type="button"
+                data-indice={i}
+                onMouseMove={() => setIndice(i)}
+                onClick={() => void item.executar()}
+                className={clsx(
+                  "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left",
+                  i === selecionado ? "bg-hover text-texto" : "text-texto-2",
+                )}
+              >
+                <span className="flex w-5 shrink-0 justify-center text-suave">{item.icone}</span>
+                <span className="min-w-0 flex-1 truncate font-medium">{item.rotulo}</span>
+                {item.detalhe &&
+                  (item.detalhe.length === 1 ? (
+                    <Tecla>{item.detalhe}</Tecla>
+                  ) : (
+                    <span className="shrink-0 text-nota text-suave">{item.detalhe}</span>
+                  ))}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </Janela>
   );
 }

@@ -1,139 +1,181 @@
 "use client";
 
 import clsx from "clsx";
-import { ChevronRight, Plus, Wifi } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
-import { useAcoes } from "@/components/app-shell";
-import { IconePrioridade, IconeStatus } from "@/components/icones";
-import { BarraPagina, Botao, EstadoVazio, ErroApi, EtapasMini, Skeleton, Tecla } from "@/components/ui";
+import { EtiquetaStatus } from "@/components/icones";
+import { Trajeto } from "@/components/trajeto";
+import { CabecalhoPagina, classesBotao, ErroApi, Folha, Pagina, Skeleton } from "@/components/ui";
 import type { Chamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
-import { codigo, STATUS, tempoDecorrido } from "@/lib/format";
+import { codigo, formatarData, tempoDecorrido } from "@/lib/format";
 import { useAgora } from "@/lib/hooks";
 import { primeiroNome } from "@/lib/perfil";
+import { situacao } from "@/lib/regras";
 import { useUsuario } from "@/lib/sessao";
+import { PROBLEMAS } from "./problemas";
 
 export function MeusChamados() {
   const { chamados, erro, carregando, recarregar, destaque } = useChamados();
   const usuario = useUsuario();
-  const { abrirNovoChamado } = useAcoes();
 
   // A API devolve só os chamados deste cliente: o filtro é feito no back-end.
   const meus = [...(chamados ?? [])].sort((a, b) => b.id - a.id);
   const emAberto = meus.filter((c) => c.status !== "resolvido");
   const resolvidos = meus.filter((c) => c.status === "resolvido");
 
-  const botaoNovo = (
-    <Botao onClick={abrirNovoChamado}>
-      <Plus className="size-4" />
-      Novo chamado
-      <Tecla className="ml-0.5 border-white/20 bg-white/10 text-white/80">N</Tecla>
-    </Botao>
-  );
-
-  return (
-    <>
-      <BarraPagina trilha={<span className="font-medium text-texto">Meus chamados</span>} acoes={meus.length > 0 && botaoNovo} />
-
-      {erro && !chamados ? (
+  if (erro && !chamados) {
+    return (
+      <Pagina>
         <ErroApi mensagem={erro.message} aoTentar={recarregar} />
-      ) : carregando ? (
-        <div className="space-y-2 p-6">
-          {[1, 2].map((n) => (
-            <Skeleton key={n} className="h-16 w-full" />
-          ))}
-        </div>
-      ) : meus.length === 0 ? (
-        <EstadoVazio
-          className="my-auto"
-          icone={Wifi}
-          titulo={`Tudo funcionando por aí${usuario ? `, ${primeiroNome(usuario.nome)}` : ""}?`}
-          descricao="Se a sua internet tiver algum problema, abra um chamado. Você acompanha cada etapa do atendimento por aqui."
-          acao={botaoNovo}
+      </Pagina>
+    );
+  }
+  if (carregando) {
+    return (
+      <Pagina className="space-y-4">
+        <Skeleton className="h-9 w-64" />
+        <Skeleton className="h-56 w-full max-w-3xl rounded-2xl" />
+      </Pagina>
+    );
+  }
+
+  // Sem nada em aberto, a tela vira direto a pergunta: qual é o problema?
+  if (emAberto.length === 0) {
+    return (
+      <Pagina className="max-w-3xl">
+        <CabecalhoPagina
+          titulo={`Tudo certo por aí${usuario ? `, ${primeiroNome(usuario.nome)}` : ""}?`}
+          descricao="Você não tem nenhum chamado em aberto. Se algo não estiver funcionando, escolha o motivo:"
         />
-      ) : (
-        <div className="mx-auto w-full max-w-3xl space-y-8 px-4 py-8 sm:px-6">
-          <Secao titulo="Em atendimento" total={emAberto.length} vazio="Nenhum chamado em aberto.">
-            {emAberto.map((c) => (
-              <LinhaChamado key={c.id} chamado={c} destacado={destaque === c.id} />
-            ))}
-          </Secao>
-          {resolvidos.length > 0 && (
-            <Secao titulo="Resolvidos" total={resolvidos.length}>
-              {resolvidos.map((c) => (
-                <LinhaChamado key={c.id} chamado={c} destacado={destaque === c.id} />
-              ))}
-            </Secao>
-          )}
+        <div className="mt-6">
+          <ListaProblemas />
         </div>
-      )}
-    </>
-  );
-}
+        <Resolvidos chamados={resolvidos} destaque={destaque} />
+      </Pagina>
+    );
+  }
 
-function Secao({
-  titulo,
-  total,
-  vazio,
-  children,
-}: {
-  titulo: string;
-  total: number;
-  vazio?: string;
-  children: React.ReactNode;
-}) {
   return (
-    <section>
-      <h2 className="mb-2 flex items-center gap-2 px-1 text-xs font-medium text-suave">
-        {titulo}
-        <span className="text-apagado tabular-nums">{total}</span>
-      </h2>
-      {total === 0 ? (
-        <p className="rounded-xl border border-dashed border-linha px-4 py-6 text-center text-[13px] text-apagado">
-          {vazio}
-        </p>
-      ) : (
-        <div className="divide-y divide-linha overflow-hidden rounded-xl border border-linha bg-elevado/30">
-          {children}
+    <Pagina>
+      <CabecalhoPagina
+        titulo="Meus chamados"
+        descricao={
+          emAberto.length === 1
+            ? "Você tem 1 chamado em aberto."
+            : `Você tem ${emAberto.length} chamados em aberto.`
+        }
+        acoes={
+          // No computador, o botão já está no menu lateral.
+          <Link href="/cliente/novo" className={clsx(classesBotao("primario", "lg"), "lg:hidden")}>
+            <Plus className="size-5" aria-hidden />
+            Abrir chamado
+          </Link>
+        }
+      />
+
+      <div className="mt-7 grid items-start gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1fr)_19rem]">
+        <div>
+          <ul className="space-y-4">
+            {emAberto.map((c) => (
+              <li key={c.id}>
+                <Acompanhamento chamado={c} destacado={destaque === c.id} />
+              </li>
+            ))}
+          </ul>
+          <Resolvidos chamados={resolvidos} destaque={destaque} />
         </div>
-      )}
-    </section>
+
+        <aside>
+          <h2 className="text-sub font-bold">Outro problema?</h2>
+          <p className="mt-1 mb-3 text-suave">Escolha o motivo para abrir um novo chamado.</p>
+          <ListaProblemas />
+        </aside>
+      </div>
+    </Pagina>
   );
 }
 
-function LinhaChamado({ chamado, destacado }: { chamado: Chamado; destacado: boolean }) {
+/** Chamado em aberto: em que pé está, quem age agora e o trajeto. O cartão todo leva aos detalhes. */
+function Acompanhamento({ chamado, destacado }: { chamado: Chamado; destacado: boolean }) {
   const agora = useAgora();
+  const { titulo, detalhe } = situacao(chamado, useUsuario());
   return (
     <Link
       href={`/chamados/${chamado.id}`}
       className={clsx(
-        "group flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-hover/50",
+        "group block rounded-2xl bg-folha p-5 transition-shadow hover:shadow-[0_12px_32px_-12px_var(--sombra)] sm:p-7",
         destacado && "animate-brilho",
       )}
     >
-      <IconeStatus status={chamado.status} className="size-4" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-texto">{chamado.titulo}</p>
-        <p className="mt-0.5 flex items-center gap-2 text-xs text-suave">
-          <span className="font-mono">{codigo(chamado.id)}</span>
-          <span className="text-apagado">·</span>
-          <IconePrioridade prioridade={chamado.prioridade} className="size-3" />
-          <span>aberto {tempoDecorrido(chamado.criado_em, agora)}</span>
-          {chamado.tecnico && (
-            <>
-              <span className="text-apagado">·</span>
-              <span className="truncate max-sm:hidden">com {chamado.tecnico.nome}</span>
-            </>
-          )}
-        </p>
-      </div>
-      <div className="hidden flex-col items-end gap-1.5 sm:flex">
-        <span className={clsx("text-xs font-medium", STATUS[chamado.status].cor)}>
-          {STATUS[chamado.status].rotulo}
+      <p className="flex items-center gap-x-3 text-suave">
+        <span className="min-w-0 truncate font-semibold text-texto-2">{chamado.titulo}</span>
+        <span className="shrink-0 text-nota">
+          {codigo(chamado.id)}, {tempoDecorrido(chamado.criado_em, agora)}
         </span>
-        <EtapasMini status={chamado.status} />
+      </p>
+      <h2 className="mt-3 text-[1.375rem] leading-tight font-bold tracking-tight">{titulo}</h2>
+      <p className="mt-1 text-texto-2">{detalhe}</p>
+      <div className="mt-6">
+        <Trajeto status={chamado.status} />
       </div>
-      <ChevronRight className="size-4 text-apagado transition group-hover:translate-x-0.5 group-hover:text-suave" />
+      <p className="mt-5 inline-flex items-center gap-1 font-semibold text-ligacao group-hover:underline group-hover:underline-offset-4">
+        Ver detalhes
+        <ChevronRight className="size-4.5" aria-hidden />
+      </p>
     </Link>
+  );
+}
+
+function ListaProblemas() {
+  return (
+    <Folha className="overflow-hidden">
+      <ul className="divide-y divide-linha">
+        {PROBLEMAS.map(({ tipo, rotulo, icone: Icone }) => (
+          <li key={tipo}>
+            <Link
+              href={`/cliente/novo?tipo=${tipo}`}
+              className="flex min-h-14 items-center gap-3.5 px-4 font-semibold transition-colors -outline-offset-2 hover:bg-hover"
+            >
+              <Icone className="size-5 text-ligacao" aria-hidden />
+              <span className="flex-1">{rotulo}</span>
+              <ChevronRight className="size-4.5 text-suave" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Folha>
+  );
+}
+
+function Resolvidos({ chamados, destaque }: { chamados: Chamado[]; destaque: number | null }) {
+  if (chamados.length === 0) return null;
+  return (
+    <section className="mt-10">
+      <h2 className="text-sub font-bold">Já resolvidos</h2>
+      <Folha className="mt-3 overflow-hidden">
+        <ul className="divide-y divide-linha">
+          {chamados.map((c) => (
+            <li key={c.id}>
+              <Link
+                href={`/chamados/${c.id}`}
+                className={clsx(
+                  "flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-3.5 transition-colors -outline-offset-2 hover:bg-hover",
+                  destaque === c.id && "animate-brilho",
+                )}
+              >
+                <span className="min-w-0 flex-1 basis-56">
+                  <span className="block truncate font-semibold">{c.titulo}</span>
+                  <span className="text-nota text-suave">
+                    {codigo(c.id)}, aberto em {formatarData(c.criado_em)}
+                  </span>
+                </span>
+                <EtiquetaStatus status={c.status} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Folha>
+    </section>
   );
 }

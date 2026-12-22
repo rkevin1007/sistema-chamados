@@ -91,3 +91,22 @@ export function useCarregar(carregar: () => void) {
     carregar();
   }, [carregar]);
 }
+
+// ---------------------------------------------------------------------------
+// Tela larga o bastante para mostrar a fila e o chamado lado a lado.
+
+const TELA_LARGA = "(min-width: 64rem)";
+
+function assinarTela(aoMudar: () => void) {
+  const consulta = window.matchMedia(TELA_LARGA);
+  consulta.addEventListener("change", aoMudar);
+  return () => consulta.removeEventListener("change", aoMudar);
+}
+
+export function useTelaLarga() {
+  return useSyncExternalStore(
+    assinarTela,
+    () => window.matchMedia(TELA_LARGA).matches,
+    () => false,
+  );
+}

@@ -91,7 +91,7 @@ sequenceDiagram
 
 Passo a passo, com os arquivos:
 
-1. **O clique.** O botão está em `components/menu-status.tsx` e chama `assumir()`, de `lib/chamados.tsx`.
+1. **O clique.** O botão está em `components/botao-proximo-passo.tsx` e chama `assumir()`, de `lib/chamados.tsx`.
 2. **A tela muda na hora**, antes de a resposta chegar. É a [atualização otimista](#atualização-otimista).
 3. **O pedido sai do navegador** para `/api/chamados/5/assumir`. O navegador manda o cookie junto, sozinho.
 4. **O servidor do Next recebe** em `app/api/[...caminho]/route.ts`. Ele confere se o pedido veio do próprio site, tira o token do cookie e repassa para a API no cabeçalho `Authorization`.
