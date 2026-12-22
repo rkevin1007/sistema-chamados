@@ -2,9 +2,11 @@
 
 import { ArrowRight, BarChart3, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
+import { useCallback, useState } from "react";
 import { IconePrioridade, IconeStatus } from "@/components/icones";
+import { Avatar } from "@/components/pessoa";
 import { BarraPagina, classesBotao, EstadoVazio, ErroApi, Painel, Skeleton } from "@/components/ui";
-import type { Chamado } from "@/lib/api";
+import { api, ApiError, type Chamado, type Indicadores } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
 import {
   codigo,
@@ -15,10 +17,30 @@ import {
   PRIORIDADE,
   STATUS,
 } from "@/lib/format";
-import { useAgora } from "@/lib/hooks";
+import { useAgora, useAtualizacaoAutomatica } from "@/lib/hooks";
+
+function formatarHoras(horas: number | null) {
+  if (horas === null) return "—";
+  if (horas < 1) return `${Math.max(1, Math.round(horas * 60))} min`;
+  if (horas < 48) return `${horas.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`;
+  return `${Math.round(horas / 24)} d`;
+}
 
 export function PainelAdmin() {
-  const { chamados, erro, carregando, recarregar } = useChamados();
+  const { chamados } = useChamados();
+  const [dados, setDados] = useState<Indicadores | null>(null);
+  const [erro, setErro] = useState<ApiError | null>(null);
+
+  // Os números vêm prontos da API (GET /indicadores), calculados com GROUP BY no banco.
+  const carregar = useCallback(async () => {
+    try {
+      setDados(await api.indicadores());
+      setErro(null);
+    } catch (e) {
+      setErro(e instanceof ApiError ? e : new ApiError("desconhecido", String(e)));
+    }
+  }, []);
+  useAtualizacaoAutomatica(carregar, 15_000);
 
   const barra = (
     <BarraPagina
@@ -32,16 +54,16 @@ export function PainelAdmin() {
     />
   );
 
-  if (erro && !chamados) {
+  if (erro && !dados) {
     return (
       <>
         {barra}
-        <ErroApi mensagem={erro.message} aoTentar={recarregar} />
+        <ErroApi mensagem={erro.message} aoTentar={carregar} />
       </>
     );
   }
 
-  if (carregando || !chamados) {
+  if (!dados) {
     return (
       <>
         {barra}
@@ -56,7 +78,7 @@ export function PainelAdmin() {
     );
   }
 
-  if (chamados.length === 0) {
+  if (dados.total === 0) {
     return (
       <>
         {barra}
@@ -70,13 +92,11 @@ export function PainelAdmin() {
     );
   }
 
-  const total = chamados.length;
-  const porStatus = Object.fromEntries(
-    ORDEM_STATUS.map((s) => [s, chamados.filter((c) => c.status === s).length]),
-  ) as Record<(typeof ORDEM_STATUS)[number], number>;
-  const taxa = Math.round((porStatus.resolvido / total) * 100);
-  const atencao = chamados.filter((c) => c.status !== "resolvido").sort(ordenarPorUrgencia).slice(0, 6);
-  const altaParada = chamados.filter((c) => c.prioridade === "alta" && c.status === "aberto").length;
+  const { total, por_status: porStatus, por_prioridade: porPrioridade } = dados;
+  const atencao = (chamados ?? [])
+    .filter((c) => c.status !== "resolvido")
+    .sort(ordenarPorUrgencia)
+    .slice(0, 6);
 
   return (
     <>
@@ -84,17 +104,39 @@ export function PainelAdmin() {
       <div className="mx-auto w-full max-w-6xl space-y-4 p-4 sm:p-6">
         {/* Indicadores em uma faixa só */}
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-linha bg-linha lg:grid-cols-4">
-          <Indicador rotulo="Chamados" valor={total} legenda="no total" />
           <Indicador
             rotulo="Aguardando"
             valor={porStatus.aberto}
-            legenda={altaParada > 0 ? `${altaParada} de alta prioridade` : "nenhum urgente"}
-            alerta={altaParada > 0}
+            legenda={
+              dados.alta_prioridade_aguardando > 0
+                ? `${dados.alta_prioridade_aguardando} de alta prioridade`
+                : "nenhum urgente"
+            }
+            alerta={dados.alta_prioridade_aguardando > 0}
           />
-          <Indicador rotulo="Em atendimento" valor={porStatus.em_andamento} legenda="com um técnico agora" />
-          <Indicador rotulo="Taxa de resolução" valor={`${taxa}%`} legenda={`${porStatus.resolvido} ${porStatus.resolvido === 1 ? "resolvido" : "resolvidos"}`}>
+          <Indicador
+            rotulo="Em atendimento"
+            valor={porStatus.em_andamento}
+            legenda={(() => {
+              const atendendo = dados.tecnicos.filter((t) => t.em_andamento > 0).length;
+              return atendendo === 1 ? "com 1 técnico" : `com ${atendendo} técnicos`;
+            })()}
+          />
+          <Indicador
+            rotulo="Tempo médio de resolução"
+            valor={formatarHoras(dados.tempo_medio_resolucao_horas)}
+            legenda="da abertura até resolver"
+          />
+          <Indicador
+            rotulo="Taxa de resolução"
+            valor={`${Math.round(dados.taxa_resolucao)}%`}
+            legenda={`${porStatus.resolvido} de ${total} ${total === 1 ? "chamado" : "chamados"}`}
+          >
             <div className="mt-3 h-1 overflow-hidden rounded-full bg-trilho">
-              <div className="h-full rounded-full bg-sucesso transition-all duration-700" style={{ width: `${taxa}%` }} />
+              <div
+                className="h-full rounded-full bg-sucesso transition-all duration-700"
+                style={{ width: `${dados.taxa_resolucao}%` }}
+              />
             </div>
           </Indicador>
         </div>
@@ -148,31 +190,63 @@ export function PainelAdmin() {
 
               <div className="border-t border-linha pt-5">
                 <ul className="space-y-3">
-                  {ORDEM_PRIORIDADE.map((p) => {
-                    const n = chamados.filter((c) => c.prioridade === p).length;
-                    return (
-                      <li key={p} className="text-[13px]">
-                        <div className="mb-1.5 flex items-center gap-2.5">
-                          <IconePrioridade prioridade={p} />
-                          <span className="flex-1 text-texto-2">{PRIORIDADE[p].rotulo}</span>
-                          <span className="text-texto tabular-nums">{n}</span>
-                        </div>
-                        <div className="h-1 overflow-hidden rounded-full bg-trilho">
-                          <div
-                            className={`h-full rounded-full transition-all duration-700 ${PRIORIDADE[p].barra}`}
-                            style={{ width: `${(n / total) * 100}%` }}
-                          />
-                        </div>
-                      </li>
-                    );
-                  })}
+                  {ORDEM_PRIORIDADE.map((p) => (
+                    <li key={p} className="text-[13px]">
+                      <div className="mb-1.5 flex items-center gap-2.5">
+                        <IconePrioridade prioridade={p} />
+                        <span className="flex-1 text-texto-2">{PRIORIDADE[p].rotulo}</span>
+                        <span className="text-texto tabular-nums">{porPrioridade[p]}</span>
+                      </div>
+                      <div className="h-1 overflow-hidden rounded-full bg-trilho">
+                        <div
+                          className={`h-full rounded-full transition-all duration-700 ${PRIORIDADE[p].barra}`}
+                          style={{ width: `${(porPrioridade[p] / total) * 100}%` }}
+                        />
+                      </div>
+                    </li>
+                  ))}
                 </ul>
               </div>
             </div>
           </Painel>
         </div>
 
-        <Relatorio chamados={chamados} />
+        <div className="grid gap-4 lg:grid-cols-5">
+          <div className="lg:col-span-3">
+            <Relatorio dados={dados} />
+          </div>
+          <Painel className="lg:col-span-2">
+            <CabecalhoPainel titulo="Equipe técnica" descricao="Chamados em atendimento e resolvidos" />
+            {dados.tecnicos.length === 0 ? (
+              <p className="px-5 pb-6 text-[13px] text-suave">
+                Nenhum técnico ativo.{" "}
+                <Link href="/admin/usuarios" className="text-destaque hover:underline">
+                  Cadastrar técnico
+                </Link>
+              </p>
+            ) : (
+              <ul className="border-t border-linha">
+                {dados.tecnicos.map((t) => (
+                  <li
+                    key={t.id}
+                    className="flex items-center gap-3 border-b border-linha-suave px-5 py-2.5 text-[13px] last:border-0"
+                  >
+                    <Avatar usuario={{ nome: t.nome, perfil: "tecnico" }} tamanho="sm" />
+                    <span className="min-w-0 flex-1 truncate text-texto-2">{t.nome}</span>
+                    <span className="flex items-center gap-1 text-xs text-suave tabular-nums" title="Em atendimento">
+                      <IconeStatus status="em_andamento" className="size-3" />
+                      {t.em_andamento}
+                    </span>
+                    <span className="flex w-10 items-center justify-end gap-1 text-xs text-suave tabular-nums" title="Resolvidos">
+                      <IconeStatus status="resolvido" className="size-3" />
+                      {t.resolvidos}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Painel>
+        </div>
       </div>
     </>
   );
@@ -229,8 +303,8 @@ function ListaAtencao({ chamados }: { chamados: Chamado[] }) {
   );
 }
 
-/** Tabela cruzada prioridade × status: o relatório do administrador. */
-function Relatorio({ chamados }: { chamados: Chamado[] }) {
+/** Tabela cruzada prioridade × status: o relatório do administrador (vem pronto da API). */
+function Relatorio({ dados }: { dados: Indicadores }) {
   return (
     <Painel className="overflow-hidden">
       <CabecalhoPainel titulo="Relatório" descricao="Quantidade de chamados por prioridade e status" />
@@ -251,38 +325,44 @@ function Relatorio({ chamados }: { chamados: Chamado[] }) {
             </tr>
           </thead>
           <tbody>
-            {ORDEM_PRIORIDADE.map((p) => {
-              const linha = chamados.filter((c) => c.prioridade === p);
-              return (
-                <tr key={p} className="border-b border-linha-suave">
-                  <td className="px-5 py-2.5">
-                    <span className="inline-flex items-center gap-2 text-texto-2">
-                      <IconePrioridade prioridade={p} />
-                      {PRIORIDADE[p].rotulo}
-                    </span>
-                  </td>
-                  {ORDEM_STATUS.map((s) => {
-                    const n = linha.filter((c) => c.status === s).length;
-                    return (
-                      <td key={s} className={n ? "px-5 py-2.5 text-right text-texto tabular-nums" : "px-5 py-2.5 text-right text-apagado tabular-nums"}>
-                        {n || "–"}
-                      </td>
-                    );
-                  })}
-                  <td className="px-5 py-2.5 text-right font-medium text-texto tabular-nums">{linha.length}</td>
-                </tr>
-              );
-            })}
+            {ORDEM_PRIORIDADE.map((p) => (
+              <tr key={p} className="border-b border-linha-suave">
+                <td className="px-5 py-2.5">
+                  <span className="inline-flex items-center gap-2 text-texto-2">
+                    <IconePrioridade prioridade={p} />
+                    {PRIORIDADE[p].rotulo}
+                  </span>
+                </td>
+                {ORDEM_STATUS.map((s) => {
+                  const n = dados.matriz[p][s];
+                  return (
+                    <td
+                      key={s}
+                      className={
+                        n
+                          ? "px-5 py-2.5 text-right text-texto tabular-nums"
+                          : "px-5 py-2.5 text-right text-apagado tabular-nums"
+                      }
+                    >
+                      {n || "–"}
+                    </td>
+                  );
+                })}
+                <td className="px-5 py-2.5 text-right font-medium text-texto tabular-nums">
+                  {dados.por_prioridade[p]}
+                </td>
+              </tr>
+            ))}
           </tbody>
           <tfoot className="text-texto">
             <tr>
               <td className="px-5 py-2.5 font-medium">Total</td>
               {ORDEM_STATUS.map((s) => (
                 <td key={s} className="px-5 py-2.5 text-right font-medium tabular-nums">
-                  {chamados.filter((c) => c.status === s).length}
+                  {dados.por_status[s]}
                 </td>
               ))}
-              <td className="px-5 py-2.5 text-right font-semibold tabular-nums">{chamados.length}</td>
+              <td className="px-5 py-2.5 text-right font-semibold tabular-nums">{dados.total}</td>
             </tr>
           </tfoot>
         </table>

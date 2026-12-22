@@ -1,0 +1,8 @@
+# Só entra na imagem da API o que está liberado aqui (o .env fica de fora).
+*
+!requirements.txt
+!alembic.ini
+!app
+!migrations
+!docker/iniciar-api.sh
+**/__pycache__

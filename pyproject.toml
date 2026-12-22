@@ -1,0 +1,24 @@
+[project]
+name = "sistema-chamados"
+version = "1.0.0"
+description = "API de chamados e ordens de serviço para um provedor de internet"
+requires-python = ">=3.13"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["frontend"]
+
+[tool.ruff.lint]
+# E/F: erros e nomes não usados | I: ordem dos imports | UP: sintaxe moderna
+# B: bugs comuns | SIM: simplificações | RUF: regras do próprio ruff
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # aspas tipográficas em textos em português
+
+[tool.ruff.lint.per-file-ignores]
+"migrations/versions/*.py" = ["E501"]

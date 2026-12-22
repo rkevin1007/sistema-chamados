@@ -1,8 +1,22 @@
-// Tipos e chamadas da API FastAPI (main.py).
-// Os tipos espelham os modelos Pydantic do back-end.
+// Tipos e chamadas da API. Os tipos espelham os schemas Pydantic do back-end (app/schemas).
+// O navegador chama /api/...; as rotas do Next (src/app/api) colocam o token e repassam para o FastAPI.
 
 export type Prioridade = "baixa" | "media" | "alta";
 export type StatusChamado = "aberto" | "em_andamento" | "resolvido";
+export type Perfil = "cliente" | "tecnico" | "admin";
+export type Ordenacao = "recentes" | "antigos" | "urgencia";
+
+export interface UsuarioResumo {
+  id: number;
+  nome: string;
+  perfil: Perfil;
+}
+
+export interface Usuario extends UsuarioResumo {
+  email: string;
+  ativo: boolean;
+  criado_em: string;
+}
 
 export interface ChamadoCriar {
   titulo: string;
@@ -13,7 +27,42 @@ export interface ChamadoCriar {
 export interface Chamado extends ChamadoCriar {
   id: number;
   status: StatusChamado;
-  criado_em: string; // datetime ISO enviado pelo FastAPI
+  cliente: UsuarioResumo;
+  tecnico: UsuarioResumo | null;
+  criado_em: string; // ISO com fuso, ex.: 2026-12-18T13:00:00Z
+  atualizado_em: string;
+}
+
+export interface Historico {
+  id: number;
+  status_anterior: StatusChamado | null;
+  status_novo: StatusChamado;
+  usuario: UsuarioResumo;
+  criado_em: string;
+}
+
+export interface ChamadoDetalhe extends Chamado {
+  historico: Historico[];
+}
+
+export interface Pagina<T> {
+  itens: T[];
+  total: number;
+  pagina: number;
+  tamanho: number;
+  paginas: number;
+}
+
+export interface Indicadores {
+  total: number;
+  por_status: Record<StatusChamado, number>;
+  por_prioridade: Record<Prioridade, number>;
+  matriz: Record<Prioridade, Record<StatusChamado, number>>;
+  taxa_resolucao: number;
+  alta_prioridade_aguardando: number;
+  sem_tecnico: number;
+  tempo_medio_resolucao_horas: number | null;
+  tecnicos: { id: number; nome: string; em_andamento: number; resolvidos: number }[];
 }
 
 export interface StatusApi {
@@ -21,27 +70,69 @@ export interface StatusApi {
   versao: string;
 }
 
-export type TipoErro = "offline" | "nao_encontrado" | "validacao" | "desconhecido";
+export type FiltrosChamados = {
+  status?: StatusChamado;
+  prioridade?: Prioridade;
+  busca?: string;
+  meus?: boolean;
+  ordenar?: Ordenacao;
+  pagina?: number;
+  tamanho?: number;
+};
+
+export type FiltrosUsuarios = {
+  perfil?: Perfil;
+  ativo?: boolean;
+  busca?: string;
+  pagina?: number;
+  tamanho?: number;
+};
+
+export type TipoErro =
+  | "offline"
+  | "nao_autenticado"
+  | "sem_permissao"
+  | "nao_encontrado"
+  | "conflito"
+  | "validacao"
+  | "desconhecido";
+
+const TIPO_POR_STATUS: Record<number, TipoErro> = {
+  401: "nao_autenticado",
+  403: "sem_permissao",
+  404: "nao_encontrado",
+  409: "conflito",
+  422: "validacao",
+  503: "offline",
+};
 
 export class ApiError extends Error {
   constructor(
     public tipo: TipoErro,
     message: string,
+    public status = 0,
   ) {
     super(message);
     this.name = "ApiError";
   }
 }
 
-const BASE = "/api";
-
 export const MENSAGEM_OFFLINE =
-  "Não foi possível conectar à API. Verifique se ela está rodando em localhost:8000.";
+  "Não foi possível conectar à API. Verifique se ela está rodando (uvicorn app.main:app).";
+
+function montarQuery(filtros: Record<string, string | number | boolean | undefined>) {
+  const params = new URLSearchParams();
+  for (const [chave, valor] of Object.entries(filtros)) {
+    if (valor !== undefined && valor !== "") params.set(chave, String(valor));
+  }
+  const texto = params.toString();
+  return texto ? `?${texto}` : "";
+}
 
 async function requisicao<T>(caminho: string, init?: RequestInit): Promise<T> {
   let resposta: Response;
   try {
-    resposta = await fetch(`${BASE}${caminho}`, {
+    resposta = await fetch(`/api${caminho}`, {
       ...init,
       headers: { "Content-Type": "application/json", ...init?.headers },
       cache: "no-store",
@@ -50,42 +141,59 @@ async function requisicao<T>(caminho: string, init?: RequestInit): Promise<T> {
     throw new ApiError("offline", MENSAGEM_OFFLINE);
   }
 
-  if (resposta.ok) {
-    return (await resposta.json()) as T;
+  if (resposta.ok) return (await resposta.json()) as T;
+
+  const corpo = await resposta.json().catch(() => null);
+  const tipo = TIPO_POR_STATUS[resposta.status] ?? "desconhecido";
+
+  // Sessão vencida ou usuário desativado: volta para o login lembrando onde estava.
+  if (tipo === "nao_autenticado" && !caminho.startsWith("/auth/")) {
+    const login = new URL("/", window.location.origin);
+    login.searchParams.set("proximo", window.location.pathname);
+    window.location.replace(login.href);
   }
 
-  // Quando a API está desligada, o proxy do Next responde 500 sem corpo JSON.
-  const corpo = await resposta.json().catch(() => null);
-  if (resposta.status === 404) {
-    throw new ApiError("nao_encontrado", corpo?.detail ?? "Não encontrado");
+  let mensagem: string = typeof corpo?.detail === "string" ? corpo.detail : "";
+  if (tipo === "validacao" && Array.isArray(corpo?.erros) && corpo.erros.length) {
+    mensagem = corpo.erros.map((e: { mensagem: string }) => e.mensagem).join("; ");
   }
-  if (resposta.status === 422) {
-    const detalhes = Array.isArray(corpo?.detail)
-      ? corpo.detail.map((d: { msg: string }) => d.msg).join("; ")
-      : "Dados inválidos";
-    throw new ApiError("validacao", detalhes);
+  if (tipo === "offline" || (resposta.status >= 500 && !corpo)) {
+    throw new ApiError("offline", corpo?.detail ?? MENSAGEM_OFFLINE, resposta.status);
   }
-  if (resposta.status >= 500 && !corpo) {
-    throw new ApiError("offline", MENSAGEM_OFFLINE);
-  }
-  throw new ApiError(
-    "desconhecido",
-    corpo?.detail ?? `Erro inesperado (${resposta.status})`,
-  );
+  throw new ApiError(tipo, mensagem || `Erro inesperado (${resposta.status})`, resposta.status);
 }
+
+const json = (metodo: string, dados?: unknown): RequestInit => ({
+  method: metodo,
+  body: dados === undefined ? undefined : JSON.stringify(dados),
+});
 
 export const api = {
   status: () => requisicao<StatusApi>("/status"),
-  listarChamados: () => requisicao<Chamado[]>("/chamados"),
-  buscarChamado: (id: number) => requisicao<Chamado>(`/chamados/${id}`),
-  abrirChamado: (dados: ChamadoCriar) =>
-    requisicao<Chamado>("/chamados", {
-      method: "POST",
-      body: JSON.stringify(dados),
-    }),
+
+  // Sessão (rotas do Next que guardam o token no cookie httpOnly)
+  login: (email: string, senha: string) =>
+    requisicao<{ usuario: Usuario }>("/auth/login", json("POST", { email, senha })),
+  registrar: (dados: { nome: string; email: string; senha: string }) =>
+    requisicao<{ usuario: Usuario }>("/auth/registrar", json("POST", dados)),
+  sair: () => requisicao<{ ok: boolean }>("/auth/logout", json("POST")),
+  eu: () => requisicao<Usuario>("/auth/me"),
+
+  // Chamados
+  listarChamados: (filtros: FiltrosChamados = {}) =>
+    requisicao<Pagina<Chamado>>(`/chamados${montarQuery(filtros)}`),
+  buscarChamado: (id: number) => requisicao<ChamadoDetalhe>(`/chamados/${id}`),
+  abrirChamado: (dados: ChamadoCriar) => requisicao<ChamadoDetalhe>("/chamados", json("POST", dados)),
+  assumir: (id: number) => requisicao<ChamadoDetalhe>(`/chamados/${id}/assumir`, json("POST")),
   atualizarStatus: (id: number, status: StatusChamado) =>
-    requisicao<Chamado>(`/chamados/${id}/status`, {
-      method: "PATCH",
-      body: JSON.stringify({ status }),
-    }),
+    requisicao<ChamadoDetalhe>(`/chamados/${id}/status`, json("PATCH", { status })),
+
+  // Administração
+  indicadores: () => requisicao<Indicadores>("/indicadores"),
+  listarUsuarios: (filtros: FiltrosUsuarios = {}) =>
+    requisicao<Pagina<Usuario>>(`/usuarios${montarQuery(filtros)}`),
+  criarUsuario: (dados: { nome: string; email: string; senha: string; perfil: Perfil }) =>
+    requisicao<Usuario>("/usuarios", json("POST", dados)),
+  atualizarUsuario: (id: number, dados: Partial<Pick<Usuario, "nome" | "perfil" | "ativo">>) =>
+    requisicao<Usuario>(`/usuarios/${id}`, json("PATCH", dados)),
 };
