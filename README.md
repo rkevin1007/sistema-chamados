@@ -36,6 +36,8 @@ Aqui, cada pedido vira um chamado com dono, responsável, prioridade e status. T
 | Reabrir chamado resolvido | | | ✅ |
 | Ver indicadores | | | ✅ |
 | Criar usuários, ativar e desativar | | | ✅ |
+| Trocar a própria senha e recuperar por e-mail | ✅ | ✅ | ✅ |
+| Gerar senha provisória para outra pessoa | | | ✅ |
 
 O status segue sempre o mesmo caminho: **aguardando → em atendimento → resolvido**. Pular uma etapa é recusado pela API.
 
@@ -63,10 +65,11 @@ cd sistema-chamados
 docker compose up --build
 ```
 
-Quando os três serviços estiverem no ar:
+Quando os serviços estiverem no ar:
 
 - Site: http://localhost:3000
 - Documentação interativa da API: http://localhost:8000/docs
+- E-mails enviados pelo sistema: http://localhost:8025 (caixa de teste, nada sai para a internet)
 
 O banco já vem com usuários e chamados de exemplo.
 
@@ -74,7 +77,7 @@ O banco já vem com usuários e chamados de exemplo.
 | --- | --- |
 | Parar, mantendo os dados | `docker compose down` |
 | Parar e apagar os dados | `docker compose down -v` |
-| Usar outras portas | defina `PORTA_FRONT` e `PORTA_API` antes de subir |
+| Usar outras portas | defina `PORTA_FRONT`, `PORTA_API` e `PORTA_EMAIL` antes de subir |
 
 ### Contas de demonstração
 
@@ -157,6 +160,8 @@ erDiagram
         varchar senha_hash
         varchar perfil "cliente, tecnico, admin"
         bool ativo
+        int versao_sessao "aumenta quando a senha muda"
+        bool trocar_senha "entrou com senha provisória"
         datetime criado_em
     }
     chamados {
@@ -226,6 +231,9 @@ frontend/      site em Next.js (tem README próprio)
 | `POST /auth/registrar` | Cria uma conta de cliente | público |
 | `POST /auth/login` | Devolve o token JWT | público |
 | `GET /auth/me` | Dados de quem está logado | logado |
+| `POST /auth/senha` | Troca a própria senha | logado |
+| `POST /auth/esqueci` | Envia o link de recuperação por e-mail | público |
+| `POST /auth/redefinir` | Cria a nova senha com o link do e-mail | quem tem o link |
 | `POST /chamados` | Abre um chamado | cliente |
 | `GET /chamados` | Lista com filtros, busca, ordenação e paginação | logado |
 | `GET /chamados/{id}` | Detalhe com histórico | logado |
@@ -241,6 +249,7 @@ frontend/      site em Next.js (tem README próprio)
 | `GET /usuarios` | Lista usuários | admin |
 | `POST /usuarios` | Cria usuário de qualquer perfil | admin |
 | `PATCH /usuarios/{id}` | Edita, ativa ou desativa | admin |
+| `POST /usuarios/{id}/senha` | Gera uma senha provisória | admin |
 | `GET /indicadores` | Números do painel | admin |
 
 Exemplo de filtro: `GET /chamados?status=aberto&prioridade=alta&busca=roteador&ordenar=urgencia&pagina=1`
@@ -265,7 +274,7 @@ ruff format --check .   # formatação
 
 No front, dentro de `frontend/`: `npm run lint` e `npm run build`.
 
-Os testes cobrem login, permissões de cada perfil, criação e busca de chamados, transições de status, conversa, visitas e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
+Os testes cobrem login, senhas, permissões de cada perfil, criação e busca de chamados, transições de status, conversa, visitas e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
 
 ## Decisões técnicas
 
@@ -274,6 +283,8 @@ Os testes cobrem login, permissões de cada perfil, criação e busca de chamado
 - **Usuário buscado no banco a cada requisição.** Custa uma consulta, mas desativar alguém corta o acesso na hora, sem esperar o token vencer.
 - **404 para chamado de outro cliente.** Responder 403 confirmaria que aquele número existe.
 - **Senhas com Argon2.** É um algoritmo lento de propósito. O login responde igual para email inexistente e senha errada, para não revelar quem tem conta.
+- **Link de recuperação que só vale uma vez, sem tabela.** O token do e-mail leva a versão da sessão do usuário. Ao mudar a senha, a versão aumenta: o link usado, os links antigos e os outros logins param de valer juntos. O token vai depois do `#` no endereço, parte que o navegador não envia a nenhum servidor.
+- **"Esqueci minha senha" responde sempre igual.** Assim ninguém usa a tela para descobrir quem tem conta.
 - **Regras nos `services`, fora dos endpoints.** Os routers só recebem e respondem. As transições de status ficam numa tabela única, fácil de ler e de testar.
 - **Histórico em tabela própria.** Além de mostrar quem fez o quê, é dele que sai o tempo médio de resolução.
 - **Alembic em vez de `create_all`.** Cada mudança no banco vira um arquivo versionado, que pode ser aplicado e desfeito.
@@ -284,7 +295,7 @@ Os testes cobrem login, permissões de cada perfil, criação e busca de chamado
 ## Limitações e próximos passos
 
 - Dois técnicos que assumirem o mesmo chamado no mesmo instante podem passar os dois pela verificação. O próximo passo é travar a linha com `SELECT ... FOR UPDATE`.
-- Sair apaga o cookie, mas o token em si vale até vencer (8 horas). Uma lista de tokens revogados resolveria.
-- Ainda não há limite de tentativas de login, recuperação de senha nem envio de fotos na conversa.
+- Sair apaga o cookie, mas o token em si vale até vencer (8 horas) ou até a senha mudar. Uma lista de tokens revogados resolveria.
+- Ainda não há limite de tentativas de login nem envio de fotos na conversa.
 - As mensagens novas só aparecem com o site aberto: não há aviso por e-mail ou WhatsApp.
 - O front não tem testes automatizados de tela.

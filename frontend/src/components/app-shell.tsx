@@ -6,6 +6,7 @@ import {
   CircleCheckBig,
   CircleUserRound,
   Hourglass,
+  KeyRound,
   Inbox,
   LayoutDashboard,
   LogOut,
@@ -26,14 +27,16 @@ import type { Chamado, Usuario } from "@/lib/api";
 import { ChamadosProvider, useChamados } from "@/lib/chamados";
 import { ETAPAS, type Etapa, etapaDe, telaDoCliente, TELAS_CLIENTE } from "@/lib/etapas";
 import { useAtalho, useStatusApi } from "@/lib/hooks";
-import { PERFIS } from "@/lib/perfil";
+import { PERFIS, primeiroNome } from "@/lib/perfil";
 import { SessaoProvider, useSessao, useUsuario } from "@/lib/sessao";
 import { BotaoTema, SeletorTema } from "./botao-tema";
+import { Entrada } from "./entrada";
 import { Janela } from "./janela";
 import { Logo } from "./logo";
+import { TrocarSenha } from "./nova-senha";
 import { Paleta } from "./paleta";
 import { Avatar } from "./pessoa";
-import { Botao, Tecla } from "./ui";
+import { Botao, classesBotao, Tecla } from "./ui";
 
 // Ação global que qualquer tela pode chamar.
 const AcoesContext = createContext({ abrirBusca: () => {} });
@@ -42,10 +45,34 @@ export const useAcoes = () => useContext(AcoesContext);
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <SessaoProvider>
-      <ChamadosProvider>
-        <Estrutura>{children}</Estrutura>
-      </ChamadosProvider>
+      <Porteiro>
+        <ChamadosProvider>
+          <Estrutura>{children}</Estrutura>
+        </ChamadosProvider>
+      </Porteiro>
     </SessaoProvider>
+  );
+}
+
+/** Quem entrou com uma senha provisória cria a própria antes de usar o sistema (a API também exige). */
+function Porteiro({ children }: { children: React.ReactNode }) {
+  const { usuario, recarregar, sair } = useSessao();
+  if (!usuario?.trocar_senha) return children;
+  return (
+    <Entrada>
+      <h1 className="text-titulo font-bold tracking-tight">Crie sua senha</h1>
+      <p className="mt-1.5 mb-6 text-suave">
+        Olá, {primeiroNome(usuario.nome)}! Você entrou com uma senha provisória. Crie uma só sua para continuar.
+      </p>
+      <TrocarSenha rotuloAtual="Senha provisória" botao="Salvar e continuar" aoTrocar={() => void recarregar()} />
+      <button
+        type="button"
+        onClick={() => void sair()}
+        className="mt-5 font-semibold text-ligacao underline underline-offset-4"
+      >
+        Sair
+      </button>
+    </Entrada>
   );
 }
 
@@ -260,14 +287,18 @@ function MenuLateral() {
       <div className="mt-auto space-y-4 px-3">
         <SeletorTema sobreAzul />
         {usuario && (
-          <div className="flex items-center gap-3 pl-2">
-            <Avatar nome={usuario.nome} className="bg-white/15 text-white" />
-            <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate font-semibold" title={usuario.nome}>
-                {usuario.nome}
-              </p>
-              <p className="text-nota text-barra-suave">{PERFIS[usuario.perfil].rotulo}</p>
-            </div>
+          <div className="flex items-center gap-1">
+            <Link
+              href="/conta"
+              title="Sua conta e senha"
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1.5 pl-2 leading-tight transition-colors hover:bg-barra-hover"
+            >
+              <Avatar nome={usuario.nome} className="bg-white/15 text-white" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{usuario.nome}</span>
+                <span className="block text-nota text-barra-suave">{PERFIS[usuario.perfil].rotulo}</span>
+              </span>
+            </Link>
             <button
               type="button"
               onClick={() => void sair()}
@@ -401,6 +432,10 @@ function JanelaConta({ aoFechar }: { aoFechar: () => void }) {
       )}
       <div className="mt-6 space-y-3">
         <SeletorTema />
+        <Link href="/conta" onClick={aoFechar} className={clsx(classesBotao("secundario", "lg"), "w-full")}>
+          <KeyRound className="size-4.5" aria-hidden />
+          Trocar senha
+        </Link>
         <Botao
           variante="secundario"
           tamanho="lg"

@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { House, SearchX, ShieldCheck, UserPlus, Users, Wrench, type LucideIcon } from "lucide-react";
+import { Check, Copy, House, KeyRound, SearchX, ShieldCheck, UserPlus, Users, Wrench, type LucideIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import { CampoSenha } from "@/components/campo-senha";
 import { CampoBusca } from "@/components/filtros";
@@ -43,6 +43,7 @@ export function GestaoUsuarios() {
   const [busca, setBusca] = useState("");
   const [pagina, setPagina] = useState(1);
   const [criando, setCriando] = useState(false);
+  const [semSenha, setSemSenha] = useState<Usuario | null>(null);
   const buscaAtrasada = useAtrasado(busca.trim());
 
   const chave = JSON.stringify({ perfil, busca: buscaAtrasada, pagina });
@@ -156,7 +157,13 @@ export function GestaoUsuarios() {
           <div className={clsx("transition-opacity", carregando && "opacity-60")}>
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-4">
               {resultado.itens.map((u) => (
-                <CartaoUsuario key={u.id} usuario={u} souEu={u.id === eu?.id} aoMudar={() => void definirAtivo(u, !u.ativo)} />
+                <CartaoUsuario
+                  key={u.id}
+                  usuario={u}
+                  souEu={u.id === eu?.id}
+                  aoMudar={() => void definirAtivo(u, !u.ativo)}
+                  aoPedirSenha={() => setSemSenha(u)}
+                />
               ))}
             </ul>
             <div className="-mx-5 mt-2">
@@ -173,6 +180,7 @@ export function GestaoUsuarios() {
         )}
       </div>
 
+      {semSenha && <SenhaProvisoria usuario={semSenha} aoFechar={() => setSemSenha(null)} />}
       {criando && (
         <NovoUsuario
           aoFechar={() => setCriando(false)}
@@ -190,7 +198,17 @@ export function GestaoUsuarios() {
 const ICONE_PERFIL: Record<Perfil, LucideIcon> = { cliente: House, tecnico: Wrench, admin: ShieldCheck };
 
 /** Uma pessoa: quem é, o que faz no sistema e se pode entrar. */
-function CartaoUsuario({ usuario, souEu, aoMudar }: { usuario: Usuario; souEu: boolean; aoMudar: () => void }) {
+function CartaoUsuario({
+  usuario,
+  souEu,
+  aoMudar,
+  aoPedirSenha,
+}: {
+  usuario: Usuario;
+  souEu: boolean;
+  aoMudar: () => void;
+  aoPedirSenha: () => void;
+}) {
   const Icone = ICONE_PERFIL[usuario.perfil];
   return (
     <li className="flex flex-col rounded-2xl bg-folha p-5 pb-3">
@@ -204,6 +222,17 @@ function CartaoUsuario({ usuario, souEu, aoMudar }: { usuario: Usuario; souEu: b
             {usuario.email}
           </p>
         </div>
+        {!souEu && (
+          <button
+            type="button"
+            onClick={aoPedirSenha}
+            aria-label={`Gerar senha provisória para ${usuario.nome}`}
+            title="Gerar senha provisória"
+            className="-mr-1.5 flex size-10 shrink-0 items-center justify-center self-start rounded-lg text-suave hover:bg-hover hover:text-texto"
+          >
+            <KeyRound className="size-4.5" />
+          </button>
+        )}
       </div>
       <p className="mt-4 flex items-center gap-2 text-nota text-suave">
         <Icone className="size-4 text-ligacao" aria-hidden />
@@ -247,6 +276,74 @@ function Interruptor({ ligado, nome, aoMudar }: { ligado: boolean; nome: string;
         />
       </span>
     </button>
+  );
+}
+
+/** Para quem não consegue entrar nem recuperar por e-mail: o admin passa uma senha provisória. */
+function SenhaProvisoria({ usuario, aoFechar }: { usuario: Usuario; aoFechar: () => void }) {
+  const [senha, setSenha] = useState<string | null>(null);
+  const [copiada, setCopiada] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function gerar() {
+    setEnviando(true);
+    setErro(null);
+    try {
+      setSenha((await api.gerarSenha(usuario.id)).senha);
+    } catch (e) {
+      setErro(e instanceof ApiError ? e.message : "Não foi possível gerar a senha. Tente de novo.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Janela titulo={senha ? "Senha provisória criada" : "Gerar senha provisória?"} aoFechar={aoFechar} className="max-w-md">
+      {senha ? (
+        <div className="space-y-5">
+          <div className="flex items-center gap-3 rounded-lg bg-tinta py-2 pr-2 pl-4">
+            <output aria-label="Senha provisória" className="flex-1 font-mono text-sub font-bold tracking-wide">
+              {senha}
+            </output>
+            <Botao
+              variante="secundario"
+              onClick={async () => {
+                await navigator.clipboard.writeText(senha).then(
+                  () => setCopiada(true),
+                  () => setCopiada(false),
+                );
+              }}
+            >
+              {copiada ? <Check className="size-4.5" aria-hidden /> : <Copy className="size-4.5" aria-hidden />}
+              {copiada ? "Copiada" : "Copiar"}
+            </Botao>
+          </div>
+          <p className="text-texto-2">
+            Passe esta senha para {usuario.nome}. Ela não aparece de novo, e o sistema pede uma senha nova no primeiro acesso.
+          </p>
+          <div className="flex justify-end">
+            <Botao onClick={aoFechar}>Pronto</Botao>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-5">
+          <p className="text-texto-2">
+            A senha atual de <span className="font-semibold text-texto">{usuario.nome}</span> deixa de funcionar e a pessoa sai
+            de todos os aparelhos.
+          </p>
+          {erro && <ErroFormulario>{erro}</ErroFormulario>}
+          <div className="flex justify-end gap-2">
+            <Botao variante="fantasma" onClick={aoFechar}>
+              Cancelar
+            </Botao>
+            <Botao data-foco carregando={enviando} onClick={() => void gerar()}>
+              Gerar senha
+            </Botao>
+          </div>
+        </div>
+      )}
+    </Janela>
   );
 }
 

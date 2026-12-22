@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -17,7 +18,7 @@ class Configuracoes(BaseSettings):
         extra="ignore",
     )
 
-    nome_app: str = "Sistema de Chamados"
+    nome_app: str = "Central de Chamados"
     versao: str = "1.0.0"
     # Define que dia é "hoje" ao marcar uma visita.
     fuso_horario: str = "America/Sao_Paulo"
@@ -42,6 +43,18 @@ class Configuracoes(BaseSettings):
     # Origens liberadas no CORS. O front usa o proxy do Next, então isso só
     # importa para quem chamar a API direto do navegador em outro endereço.
     cors_origens: list[str] = ["http://localhost:3000"]
+
+    # Endereço do site, usado nos links dos e-mails.
+    site_url: str = "http://localhost:3000"
+    senha_link_minutos: int = 30
+
+    # E-mail (SMTP). Sem smtp_host, nada é enviado: o sistema funciona e registra no log.
+    smtp_host: str = ""
+    smtp_porta: int = 587
+    smtp_usuario: str = ""
+    smtp_senha: str = ""
+    smtp_seguranca: Literal["starttls", "ssl", "nenhuma"] = "starttls"
+    email_remetente: str = "nao-responda@localhost"
 
     @property
     def url_banco(self) -> URL | str:

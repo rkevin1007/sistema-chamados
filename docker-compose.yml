@@ -1,5 +1,5 @@
 # Sobe tudo com um comando:  docker compose up --build
-#   Site: http://localhost:3000    API: http://localhost:8000/docs
+#   Site: http://localhost:3000    API: http://localhost:8000/docs    E-mails: http://localhost:8025
 #
 # Ambiente de DEMONSTRAÇÃO: a senha do banco abaixo só vale dentro da rede
 # interna do Docker (o MySQL não é publicado) e as portas só abrem neste computador.
@@ -36,6 +36,12 @@ services:
       JWT_SEGREDO: ""
       # "1" cria os usuários e chamados de demonstração (só na primeira vez).
       DADOS_DEMO: "1"
+      SITE_URL: "http://localhost:${PORTA_FRONT:-3000}"
+      # Os e-mails vão para a caixa de teste abaixo, nunca para a internet.
+      SMTP_HOST: email
+      SMTP_PORTA: 1025
+      SMTP_SEGURANCA: nenhuma
+      EMAIL_REMETENTE: nao-responda@demo.com
     ports:
       - "127.0.0.1:${PORTA_API:-8000}:8000"
     depends_on:
@@ -47,6 +53,15 @@ services:
       timeout: 5s
       retries: 10
       start_period: 40s
+
+  # Caixa de e-mail de teste (Mailpit): recebe tudo o que o sistema envia e mostra em
+  # http://localhost:8025. Nada chega a endereços de verdade.
+  email:
+    image: axllent/mailpit:v1.35
+    environment:
+      MP_MAX_MESSAGES: 200
+    ports:
+      - "127.0.0.1:${PORTA_EMAIL:-8025}:8025"
 
   front:
     build: ./frontend

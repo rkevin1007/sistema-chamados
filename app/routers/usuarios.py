@@ -4,8 +4,10 @@ from fastapi import APIRouter, Query, status
 
 from app.core.deps import AdminDep, SessaoDep
 from app.models import Perfil
+from app.schemas.auth import SenhaProvisoria
 from app.schemas.comum import Pagina
 from app.schemas.usuario import UsuarioAtualizar, UsuarioCriar, UsuarioResposta
+from app.services import senhas
 from app.services import usuarios as servico
 
 router = APIRouter(prefix="/usuarios", tags=["Usuários (admin)"])
@@ -41,3 +43,9 @@ def buscar_usuario(usuario_id: int, sessao: SessaoDep, _: AdminDep):
 def atualizar_usuario(usuario_id: int, dados: UsuarioAtualizar, sessao: SessaoDep, admin: AdminDep):
     """Muda nome, perfil ou ativa/desativa. Usuário desativado perde o acesso na hora."""
     return servico.atualizar_usuario(sessao, admin, usuario_id, dados)
+
+
+@router.post("/{usuario_id}/senha", response_model=SenhaProvisoria)
+def gerar_senha_provisoria(usuario_id: int, sessao: SessaoDep, admin: AdminDep):
+    """Cria uma senha provisória, mostrada só nesta resposta. A pessoa troca ao entrar."""
+    return SenhaProvisoria(senha=senhas.gerar_provisoria(sessao, admin, usuario_id))

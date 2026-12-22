@@ -50,3 +50,21 @@ export async function abrirChamado(pagina: Page, titulo = "Internet caindo") {
   });
   return { id, titulo: completo };
 }
+
+/** Os e-mails que o sistema enviaria. A API de teste guarda em vez de enviar (tests/servidor_telas.py). */
+export async function emailsPara(pagina: Page, email: string) {
+  const buscar = async () => {
+    const resposta = await pagina.request.get("http://127.0.0.1:8010/teste/emails", { params: { para: email } });
+    return (await resposta.json()) as { assunto: string; texto: string; botao: [string, string] | null }[];
+  };
+  await expect.poll(async () => (await buscar()).length).toBeGreaterThan(0);
+  return buscar();
+}
+
+/**
+ * Um campo pelo rótulo, só se estiver visível. O Next guarda a página anterior escondida,
+ * então pode existir outro campo com o mesmo nome que ninguém vê.
+ */
+export function campo(pagina: Page, rotulo: string) {
+  return pagina.getByLabel(rotulo, { exact: true }).filter({ visible: true });
+}

@@ -20,6 +20,7 @@ class UsuarioResumo(BaseModel):
 class UsuarioResposta(UsuarioResumo):
     email: EmailStr
     ativo: bool
+    trocar_senha: bool
     criado_em: DataHoraUTC
 
 

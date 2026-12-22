@@ -7,6 +7,7 @@ import {
   Hash,
   Hourglass,
   Inbox,
+  KeyRound,
   LayoutDashboard,
   MessagesSquare,
   Moon,
@@ -97,6 +98,7 @@ export function Paleta({ aoFechar }: { aoFechar: () => void }) {
     { id: "todos", grupo: "Ações", rotulo: "Ir para Todos os chamados", icone: <Table2 className="size-4" />, perfis: ["admin"], executar: () => ir("/admin/chamados") },
     { id: "usuarios", grupo: "Ações", rotulo: "Ir para Usuários", icone: <Users className="size-4" />, perfis: ["admin"], executar: () => ir("/admin/usuarios") },
     { id: "tema", grupo: "Ações", rotulo: tema === "escuro" ? "Mudar para modo claro" : "Mudar para modo escuro", icone: tema === "escuro" ? <Sun className="size-4" /> : <Moon className="size-4" />, perfis: ["cliente", "tecnico", "admin"], executar: () => { alternarTema(); aoFechar(); } },
+    { id: "conta", grupo: "Ações", rotulo: "Trocar minha senha", icone: <KeyRound className="size-4" />, perfis: ["cliente", "tecnico", "admin"], executar: () => ir("/conta") },
     { id: "sair", grupo: "Ações", rotulo: "Sair", icone: <LogOut className="size-4" />, perfis: ["cliente", "tecnico", "admin"], executar: () => { aoFechar(); void sair(); } },
   ];
   itens.push(

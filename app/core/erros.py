@@ -36,6 +36,12 @@ class NaoEncontrado(ErroDeNegocio):
     status_code = 404
 
 
+class DadosInvalidos(ErroDeNegocio):
+    """422: o formato está certo, mas o valor não serve (senha atual errada, link vencido...)."""
+
+    status_code = 422
+
+
 class Conflito(ErroDeNegocio):
     """409: pedido válido, mas conflita com o estado atual (email repetido, transição...)."""
 

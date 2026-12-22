@@ -72,6 +72,12 @@ export function FormLogin() {
           onChange={(e) => setSenha(e.target.value)}
         />
 
+        <p className="-mt-2 text-right">
+          <Link href="/esqueci-senha" className="font-semibold text-ligacao underline underline-offset-4">
+            Esqueci minha senha
+          </Link>
+        </p>
+
         {erro && <ErroFormulario>{erro}</ErroFormulario>}
 
         <Botao type="submit" tamanho="lg" className="w-full" carregando={enviando === "form"} disabled={!!enviando}>

@@ -143,6 +143,20 @@ Nos dados vão o id do usuário (`sub`), o perfil, quando foi criado (`iat`) e q
 
 **Os dados não são secretos.** Qualquer um que tenha o token consegue ler. O que protege é a **assinatura**, feita com o `JWT_SEGREDO`, que só a API conhece. Se alguém trocar "cliente" por "admin", a assinatura deixa de bater e a API recusa. Por isso o segredo nunca vai para o git.
 
+### Recuperar a senha
+
+*Arquivos: `app/services/senhas.py` e `app/services/emails.py`*
+
+Ninguém consegue "descobrir" a senha esquecida, porque só o hash está guardado. O caminho é provar que o e-mail é seu e criar outra:
+
+1. A pessoa informa o e-mail. A resposta é a mesma com ou sem conta, para não revelar quem está cadastrado.
+2. A API assina um JWT que vale 30 minutos e envia o link por e-mail, **depois** de responder (`BackgroundTasks`).
+3. Com o link, a pessoa cria a nova senha.
+
+**Como o link vale só uma vez?** Cada usuário tem um número, `versao_sessao`, e todo token guarda o número de quando foi criado. Mudar a senha soma 1, e tudo o que tinha o número antigo é recusado: o link, os outros links e os logins em outros aparelhos.
+
+No Docker, os e-mails vão para uma caixa de teste em `http://localhost:8025`.
+
 ### Cookie httpOnly
 
 *Arquivo: `frontend/src/lib/servidor/api.ts`*
@@ -336,7 +350,7 @@ A API busca o usuário pelo email, compara a senha com o hash e gera um JWT assi
 O id, o perfil e a validade. O conteúdo pode ser lido, então não coloco nada secreto. A assinatura garante que ninguém alterou.
 
 **14. Como invalidar um JWT antes de vencer?**
-O token sozinho não permite. Aqui a API busca o usuário a cada pedido, então desativá-lo corta o acesso. Para revogar um token só, eu usaria uma lista de tokens bloqueados ou tokens curtos com renovação.
+O token sozinho não permite. Aqui a API busca o usuário a cada pedido, então desativá-lo corta o acesso. Trocar a senha também derruba todos os tokens da pessoa, porque cada um guarda a versão da sessão. Para revogar um token só, eu usaria uma lista de tokens bloqueados ou tokens curtos com renovação.
 
 **15. Por que não guardar a senha criptografada?**
 Porque criptografia se desfaz com a chave. Se a chave vazasse, todas as senhas vazariam. O hash não volta atrás, e o Argon2 é lento para dificultar tentativas em massa.

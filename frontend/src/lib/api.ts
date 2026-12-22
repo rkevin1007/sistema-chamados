@@ -18,6 +18,8 @@ export interface UsuarioResumo {
 export interface Usuario extends UsuarioResumo {
   email: string;
   ativo: boolean;
+  /** Entrou com uma senha provisória e precisa criar a própria. */
+  trocar_senha: boolean;
   criado_em: string;
 }
 
@@ -166,6 +168,7 @@ async function requisicao<T>(caminho: string, init?: RequestInit): Promise<T> {
     throw new ApiError("offline", MENSAGEM_OFFLINE);
   }
 
+  if (resposta.status === 204) return undefined as T; // deu certo, sem nada para devolver
   if (resposta.ok) return (await resposta.json()) as T;
 
   const corpo = await resposta.json().catch(() => null);
@@ -203,6 +206,11 @@ export const api = {
     requisicao<{ usuario: Usuario }>("/auth/registrar", json("POST", dados)),
   sair: () => requisicao<{ ok: boolean }>("/auth/logout", json("POST")),
   eu: () => requisicao<Usuario>("/auth/me"),
+  trocarSenha: (senha_atual: string, nova_senha: string) =>
+    requisicao<{ usuario: Usuario }>("/auth/senha", json("POST", { senha_atual, nova_senha })),
+  esqueciSenha: (email: string) => requisicao<{ detail: string }>("/auth/esqueci", json("POST", { email })),
+  redefinirSenha: (token: string, nova_senha: string) =>
+    requisicao<void>("/auth/redefinir", json("POST", { token, nova_senha })),
 
   // Chamados
   listarChamados: (filtros: FiltrosChamados = {}) =>
@@ -238,4 +246,6 @@ export const api = {
     requisicao<Usuario>("/usuarios", json("POST", dados)),
   atualizarUsuario: (id: number, dados: Partial<Pick<Usuario, "nome" | "perfil" | "ativo">>) =>
     requisicao<Usuario>(`/usuarios/${id}`, json("PATCH", dados)),
+  /** Gera uma senha provisória. É a única vez que ela aparece. */
+  gerarSenha: (id: number) => requisicao<{ senha: string }>(`/usuarios/${id}/senha`, json("POST")),
 };

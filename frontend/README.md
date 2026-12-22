@@ -24,10 +24,11 @@ Se a API estiver em outro endereço, crie `frontend/.env.local` com `API_URL=htt
 
 | Caminho | Quem usa |
 | --- | --- |
-| `/` e `/cadastro` | quem ainda não entrou |
+| `/`, `/cadastro`, `/esqueci-senha` e `/redefinir-senha` | quem ainda não entrou |
 | `/cliente` (em aberto), `/cliente/resolvidos` e `/cliente/novo` | cliente |
 | `/tecnico` (aguardando), `/tecnico/atendimentos`, `/tecnico/visitas`, `/tecnico/equipe` e `/tecnico/resolvidos` | técnico e administrador |
 | `/chamados/[id]` | todos (o cliente, só os próprios) |
+| `/conta` (trocar a senha) | todos |
 | `/admin`, `/admin/chamados`, `/admin/usuarios` | administrador |
 
 ## Atalhos de teclado

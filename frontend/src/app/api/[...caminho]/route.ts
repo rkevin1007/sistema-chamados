@@ -1,17 +1,6 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { API_URL, apagarSessao, COOKIE_SESSAO, respostaApiFora } from "@/lib/servidor/api";
-
-/**
- * A requisição veio de uma página deste mesmo site? Compara com o cabeçalho Host
- * (o endereço que o navegador usou), porque dentro do Docker o Next só conhece o
- * endereço interno (0.0.0.0). Sem Origin não é navegador (ex.: curl): deixa passar.
- */
-function mesmaOrigem(requisicao: NextRequest) {
-  const origem = requisicao.headers.get("origin");
-  if (!origem) return true;
-  return URL.canParse(origem) && new URL(origem).host === requisicao.headers.get("host");
-}
+import { API_URL, apagarSessao, COOKIE_SESSAO, mesmaOrigem, respostaApiFora } from "@/lib/servidor/api";
 
 /**
  * Repassa /api/* para a API FastAPI, colocando o token do cookie no cabeçalho

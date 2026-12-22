@@ -9,12 +9,12 @@ from app.models import Perfil, Usuario
 from app.schemas.usuario import UsuarioAtualizar
 
 
-def _normalizar_email(email: str) -> str:
+def normalizar_email(email: str) -> str:
     return email.strip().lower()
 
 
 def criar_usuario(sessao: Session, nome: str, email: str, senha: str, perfil: Perfil) -> Usuario:
-    email = _normalizar_email(email)
+    email = normalizar_email(email)
     if sessao.scalar(select(Usuario.id).where(Usuario.email == email)):
         raise Conflito("Já existe uma conta com este email")
     usuario = Usuario(nome=nome, email=email, senha_hash=gerar_hash_senha(senha), perfil=perfil)
@@ -25,7 +25,7 @@ def criar_usuario(sessao: Session, nome: str, email: str, senha: str, perfil: Pe
 
 
 def autenticar(sessao: Session, email: str, senha: str) -> Usuario:
-    usuario = sessao.scalar(select(Usuario).where(Usuario.email == _normalizar_email(email)))
+    usuario = sessao.scalar(select(Usuario).where(Usuario.email == normalizar_email(email)))
     # Verifica um hash mesmo quando o email não existe, para a resposta levar o
     # mesmo tempo nos dois casos. A mensagem também é a mesma: não revela se o email existe.
     senha_ok = verificar_senha(senha, usuario.senha_hash if usuario else HASH_FALSO)

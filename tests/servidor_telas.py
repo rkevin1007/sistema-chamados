@@ -23,6 +23,17 @@ from app.db.base import Base  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.seed import popular  # noqa: E402
+from app.services import emails  # noqa: E402
+
+enviados: list[emails.Email] = []
+emails.enviar = enviados.append
+
+
+@app.get("/teste/emails")
+def ver_emails(para: str):
+    """Os e-mails que seriam enviados a este endereço (só existe nesta API de teste)."""
+    return [e for e in enviados if e.para == para]
+
 
 if __name__ == "__main__":
     Base.metadata.create_all(engine)
