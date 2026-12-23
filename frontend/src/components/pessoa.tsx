@@ -32,16 +32,18 @@ export function Avatar({
 export function Pessoa({
   usuario,
   vazio = "Sem técnico",
+  tamanho = "sm",
   className,
 }: {
   usuario: UsuarioResumo | null;
   vazio?: string;
+  tamanho?: "sm" | "md";
   className?: string;
 }) {
   if (!usuario) return <span className={clsx("text-suave", className)}>{vazio}</span>;
   return (
     <span className={clsx("inline-flex min-w-0 items-center gap-2", className)}>
-      <Avatar nome={usuario.nome} tamanho="sm" />
+      <Avatar nome={usuario.nome} tamanho={tamanho} />
       <span className="truncate">{usuario.nome}</span>
     </span>
   );

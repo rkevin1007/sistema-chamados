@@ -82,7 +82,7 @@ export function PainelVisita({ chamado, aoMudar }: { chamado: Chamado; aoMudar: 
   return (
     <section
       aria-label="Visita"
-      className={clsx("order-first w-full rounded-xl p-4", passou ? "bg-alerta-tinta" : confirmada ? "bg-sucesso-tinta" : "bg-tinta")}
+      className={clsx("rounded-2xl p-4 sm:p-5", passou ? "bg-alerta-tinta" : confirmada ? "bg-sucesso-tinta" : "bg-tinta")}
     >
       <div className="flex gap-3">
         <Icone

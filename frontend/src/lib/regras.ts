@@ -1,4 +1,5 @@
 import type { Chamado, StatusChamado, Usuario } from "./api";
+import { CATEGORIA } from "./format";
 import { primeiroNome } from "./perfil";
 import { jaChegou, temVisitaMarcada, visitaAtiva } from "./visita";
 
@@ -108,7 +109,7 @@ export function situacao(chamado: Chamado, usuario: Usuario | null | undefined):
   if (meu) {
     return chamado.status === "aberto"
       ? { titulo: "O chamado voltou para você", detalhe: "Inicie o atendimento quando começar a trabalhar nele." }
-      : { titulo: "Você está atendendo", detalhe: "Converse com o cliente e, quando o problema acabar, marque como resolvido." };
+      : { titulo: "Você está atendendo", detalhe: CATEGORIA[chamado.categoria].dica };
   }
   return {
     titulo: `Está com ${tecnico.nome}`,

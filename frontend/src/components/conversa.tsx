@@ -136,9 +136,9 @@ export function Conversa({
             if (noFim.current) setTemNova(false);
           }}
           className={clsx(
-            "max-h-[min(30rem,40dvh)] overflow-y-auto overscroll-contain px-4 py-4 -outline-offset-2 sm:px-5",
+            "flex max-h-[min(30rem,40dvh)] flex-col overflow-y-auto overscroll-contain px-4 py-4 -outline-offset-2 sm:px-5",
             // No computador, a conversa aberta ocupa a altura da tela, com o campo sempre à vista.
-            aviso ? "lg:max-h-[max(18rem,calc(100dvh-24rem))]" : "lg:h-[max(18rem,calc(100dvh-24rem))] lg:max-h-none",
+            aviso ? "lg:max-h-[max(18rem,calc(100dvh-29rem))]" : "lg:h-[max(18rem,calc(100dvh-29rem))] lg:max-h-none",
           )}
         >
           {mensagens === null && !falhou ? (
@@ -206,7 +206,8 @@ function Mensagens({
 }) {
   const souCliente = usuario?.perfil === "cliente";
   return (
-    <ol>
+    // Poucas mensagens ficam embaixo, perto de onde se escreve.
+    <ol className="mt-auto">
       {itens.map((m, i) => {
         const anterior = itens[i - 1];
         const dia = formatarDia(m.criado_em);
