@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowDown, ImagePlus, MessageSquareText, SendHorizontal, X } from "lucide-react";
+import { ArrowDown, ImagePlus, SendHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, ApiError, type Chamado, type Mensagem, type UsuarioResumo } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
@@ -11,7 +11,7 @@ import { primeiroNome } from "@/lib/perfil";
 import { conversaDe } from "@/lib/regras";
 import { useUsuario } from "@/lib/sessao";
 import { Janela } from "./janela";
-import { EscolherResposta, type NomesDaConversa } from "./respostas-prontas";
+import { EscolherResposta, RespostasRapidas, type NomesDaConversa } from "./respostas-prontas";
 import { Botao, classeCampo, Skeleton } from "./ui";
 
 const INTERVALO = 4_000;
@@ -101,6 +101,17 @@ export function Conversa({
     else setTemNova(true);
   }, [total, ultimaMinha]);
 
+  // O campo cresceu (texto longo, foto, respostas prontas): a última mensagem continua à vista.
+  useEffect(() => {
+    const caixa = rolagem.current;
+    if (!caixa) return;
+    const observador = new ResizeObserver(() => {
+      if (noFim.current) caixa.scrollTop = caixa.scrollHeight;
+    });
+    observador.observe(caixa);
+    return () => observador.disconnect();
+  }, []);
+
   useEffect(() => {
     if (ultima) registrarMensagem(chamado.id, ultima);
   }, [chamado.id, ultima, registrarMensagem]);
@@ -119,12 +130,17 @@ export function Conversa({
   const outro = usuario?.perfil === "cliente" ? chamado.tecnico : chamado.cliente;
 
   return (
-    <section ref={secao} aria-label="Conversa" className="scroll-mt-18 scroll-mb-24 overflow-hidden rounded-2xl border border-linha lg:scroll-my-4">
+    <section ref={secao} aria-label="Conversa" className={clsx(
+        "flex scroll-mt-18 scroll-mb-24 flex-col overflow-hidden rounded-2xl border border-linha lg:scroll-my-4",
+        // No computador, a conversa aberta ocupa a altura da tela, com o campo sempre à vista.
+        !aviso && "lg:h-[max(28rem,calc(100dvh-21rem))]",
+      )}
+    >
       <h2 className="border-b border-linha px-4 py-3 font-bold sm:px-5">
         {participa && outro ? `Conversa com ${primeiroNome(outro.nome)}` : "Conversa"}
       </h2>
 
-      <div className="relative">
+      <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={rolagem}
           role="log"
@@ -136,9 +152,8 @@ export function Conversa({
             if (noFim.current) setTemNova(false);
           }}
           className={clsx(
-            "flex max-h-[min(30rem,40dvh)] flex-col overflow-y-auto overscroll-contain px-4 py-4 -outline-offset-2 sm:px-5",
-            // No computador, a conversa aberta ocupa a altura da tela, com o campo sempre à vista.
-            aviso ? "lg:max-h-[max(18rem,calc(100dvh-29rem))]" : "lg:h-[max(18rem,calc(100dvh-29rem))] lg:max-h-none",
+            "flex max-h-[min(30rem,40dvh)] flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-4 -outline-offset-2 sm:px-5",
+            aviso ? "lg:max-h-[max(18rem,calc(100dvh-29rem))]" : "lg:max-h-none",
           )}
         >
           {mensagens === null && !falhou ? (
@@ -281,7 +296,7 @@ function Resposta({
 }: {
   chamadoId: number;
   destinatario: string | null;
-  /** Para a equipe: preenche as respostas prontas. O cliente não tem esse botão. */
+  /** Para a equipe: preenche as respostas prontas. O cliente não tem esses botões. */
   nomes?: NomesDaConversa;
   aoEnviar: (m: Mensagem) => void;
   aoRecusar: () => void;
@@ -307,11 +322,16 @@ function Resposta({
     campo.current?.focus();
   }
 
-  async function enviar() {
-    if (enviando || (!texto.trim() && !foto)) return;
+  /** Com uma resposta pronta, envia só ela: o que a pessoa estava escrevendo continua no campo. */
+  async function enviar(pronta?: string) {
+    if (enviando || (!pronta && !texto.trim() && !foto)) return;
     setEnviando(true);
     setErro(null);
     try {
+      if (pronta) {
+        aoEnviar(await api.enviarMensagem(chamadoId, pronta.slice(0, LIMITE_TEXTO)));
+        return;
+      }
       aoEnviar(
         foto
           ? await api.enviarFoto(chamadoId, foto.arquivo, texto.trim())
@@ -325,7 +345,8 @@ function Resposta({
       if (e instanceof ApiError && (e.tipo === "conflito" || e.tipo === "sem_permissao")) aoRecusar();
     } finally {
       setEnviando(false);
-      campo.current?.focus();
+      // No celular, focar o campo abriria o teclado por cima da conversa.
+      if (!pronta || !window.matchMedia("(pointer: coarse)").matches) campo.current?.focus();
     }
   }
 
@@ -358,8 +379,15 @@ function Resposta({
           </button>
         </div>
       )}
-      {/* Com os dois botões da equipe, no celular o campo ocupa a linha inteira e eles descem. */}
-      <div className={clsx("flex items-end gap-2", nomes && "max-sm:flex-wrap")}>
+      {nomes && (
+        <RespostasRapidas
+          nomes={nomes}
+          ocupado={enviando}
+          aoEnviar={(pronta) => void enviar(pronta)}
+          aoVerTodas={() => setEscolhendo(true)}
+        />
+      )}
+      <div className="flex items-end gap-2">
         <input
           ref={seletor}
           type="file"
@@ -381,18 +409,6 @@ function Resposta({
         >
           <ImagePlus className="size-5.5" />
         </button>
-        {nomes && (
-          <button
-            type="button"
-            onClick={() => setEscolhendo(true)}
-            disabled={enviando}
-            aria-label="Respostas prontas"
-            title="Respostas prontas"
-            className="-ml-1.5 flex size-11 shrink-0 items-center justify-center rounded-lg text-suave transition-colors hover:bg-hover hover:text-texto disabled:opacity-50"
-          >
-            <MessageSquareText className="size-5.5" />
-          </button>
-        )}
         <textarea
           ref={campo}
           rows={1}
@@ -416,9 +432,9 @@ function Resposta({
           }}
           aria-label={destinatario ? `Mensagem para ${destinatario}` : "Mensagem"}
           placeholder="Escreva sua mensagem"
-          className={clsx(classeCampo, "field-sizing-content h-auto! max-h-40 min-h-11 flex-1 resize-none py-2.5", nomes && "max-sm:order-first max-sm:basis-full")}
+          className={clsx(classeCampo, "field-sizing-content h-auto! max-h-40 min-h-11 flex-1 resize-none py-2.5")}
         />
-        <Botao type="submit" className={clsx("h-11 shrink-0", nomes && "max-sm:ml-auto")} carregando={enviando} disabled={!texto.trim() && !foto}>
+        <Botao type="submit" className="h-11 shrink-0" carregando={enviando} disabled={!texto.trim() && !foto}>
           {!enviando && <SendHorizontal className="size-4.5" aria-hidden />}
           <span className="max-sm:sr-only">Enviar</span>
         </Botao>

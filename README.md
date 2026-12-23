@@ -56,6 +56,8 @@ Cada chamado tem um **prazo**, conforme a prioridade: 4 horas para alta, 24 para
 
 Depois de resolvido, o cliente dá uma **nota** de 1 a 5. Se o problema voltar em até 7 dias, ele reabre o chamado, que volta para o mesmo técnico.
 
+Na conversa, a equipe tem **respostas prontas**: botões que enviam a frase com um toque, já com o nome do cliente. Em “Mais respostas”, dá para mudar o texto antes de enviar.
+
 O técnico tem uma tela para cada etapa: **Aguardando** (por prioridade), **Meus atendimentos** (separados entre "sua vez de responder" e "esperando o cliente"), **Visitas** (a agenda, por dia, com o endereço), **Com a equipe** e **Resolvidos**.
 
 O cliente vê **Meus chamados** (separados entre "confirme a visita", "sua vez de responder", "visita marcada", "com o técnico" e "na fila") e **Resolvidos**. Para abrir um chamado, ele escolhe o motivo e depois conta o problema.

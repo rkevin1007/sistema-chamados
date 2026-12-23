@@ -27,10 +27,10 @@ def test_admin_cria_muda_e_exclui(client, admin, pronta):
     assert client.put(url, headers=admin[1], json=NOVA).status_code == 404
 
 
-def test_equipe_ve_em_ordem_alfabetica(client, admin, tecnico, pronta):
+def test_equipe_ve_na_ordem_em_que_foram_criadas(client, admin, tecnico, pronta):
     client.post("/respostas", headers=admin[1], json={"titulo": "Agradecer", "texto": "Obrigado!"})
     lista = client.get("/respostas", headers=tecnico[1])
-    assert [r["titulo"] for r in lista.json()] == ["Agradecer", "Reiniciar"]
+    assert [r["titulo"] for r in lista.json()] == ["Reiniciar", "Agradecer"]
 
 
 def test_quem_nao_pode(client, cliente, tecnico, pronta):

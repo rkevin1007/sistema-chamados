@@ -42,7 +42,7 @@ export function GestaoRespostas() {
     <Pagina>
       <CabecalhoPagina
         titulo="Respostas prontas"
-        descricao="Textos que a equipe usa sempre. Na conversa, o técnico escolhe um e pode mudar antes de enviar."
+        descricao="Na conversa, as dez primeiras viram botões que enviam com um toque. As outras ficam em “Mais respostas”."
         acoes={nova}
       />
       <div className="mt-6 max-w-4xl">
