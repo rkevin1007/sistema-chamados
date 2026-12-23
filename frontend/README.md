@@ -28,8 +28,10 @@ Se a API estiver em outro endereço, crie `frontend/.env.local` com `API_URL=htt
 | `/cliente` (em aberto), `/cliente/resolvidos` e `/cliente/novo` | cliente |
 | `/tecnico` (aguardando), `/tecnico/atendimentos`, `/tecnico/visitas`, `/tecnico/equipe` e `/tecnico/resolvidos` | técnico e administrador |
 | `/chamados/[id]` | todos (o cliente, só os próprios) |
-| `/conta` (trocar a senha) | todos |
-| `/admin`, `/admin/chamados`, `/admin/usuarios` | administrador |
+| `/chamados/[id]/ordem` (preencher a ordem de serviço) | técnico responsável, no dia da visita |
+| `/chamados/[id]/ordem/[ordem]` (ver e imprimir) | todos (o cliente, só as próprias) |
+| `/conta` (cadastro e senha) | todos |
+| `/admin`, `/admin/chamados`, `/admin/usuarios`, `/admin/respostas` | administrador |
 
 ## Atalhos de teclado
 
@@ -57,8 +59,10 @@ src/
     chamados.tsx     lista compartilhada, atualizada a cada 15 s
     etapas.ts        em que etapa (e em que tela) cada chamado está, para a equipe e para o cliente
     visita.ts        datas e situação da visita
+    prazo.ts         quanto falta e o que já venceu
+    imagens.ts       reduz as fotos antes de enviar
     regras.ts        quais botões cada perfil vê
     servidor/        código que só roda no servidor (cookie e endereço da API)
 ```
 
-As cores ficam em `src/app/globals.css`: `:root` é o tema claro e `.dark`, o escuro.
+As cores ficam em `src/app/globals.css`: `:root` é o tema claro e `.dark`, o escuro. Na impressão, valem sempre as do claro.

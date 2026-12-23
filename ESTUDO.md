@@ -36,7 +36,7 @@ A API é dividida em camadas, e cada uma tem um trabalho só:
 | --- | --- | --- |
 | `routers/` | Recebe o pedido e devolve a resposta | "chegou um `POST /chamados`" |
 | `schemas/` | Confere o formato dos dados | "o título precisa ter de 5 a 150 letras" |
-| `services/` | Aplica as regras de negócio | "só o admin reabre um chamado" |
+| `services/` | Aplica as regras de negócio | "só o técnico responsável preenche a ordem de serviço" |
 | `models/` | Descreve as tabelas do banco | "chamado tem título, status, cliente…" |
 | `core/` | Peças usadas por todos | senha, token, permissões, erros |
 | `db/` | Conexão com o banco | abrir e fechar a sessão |
@@ -197,6 +197,27 @@ O que se ganha:
 - **Não esquecer de fechar.** `obter_sessao` usa `yield`: abre, entrega e fecha no fim, mesmo se der erro.
 - **Testar fácil.** Os testes trocam o banco real por um temporário com `dependency_overrides`.
 
+### Prazo de atendimento
+
+*Arquivo: `app/services/prazos.py`*
+
+Todo chamado tem um `prazo`, calculado em um lugar só, na função `recalcular`:
+
+1. Pega a hora da última abertura no histórico e soma 4, 24 ou 72 horas, conforme a prioridade.
+2. Se o cliente confirmou uma visita para depois disso, vale o fim do período combinado.
+
+A função é chamada sempre que algo muda a conta: abrir, reabrir, confirmar ou cancelar a visita. O resultado fica gravado, e por isso o MySQL consegue ordenar por urgência e contar os vencidos sozinho.
+
+**Um detalhe de fuso:** a visita é marcada na hora local ("à tarde, até 18h"), mas o banco guarda tudo em UTC. Antes de comparar, 18h em Brasília vira 21h em UTC.
+
+### Assinatura e ordem de serviço
+
+*Arquivos: `frontend/src/components/assinatura.tsx` e `app/services/ordens.py`*
+
+A tela guarda os **traços** do dedo, uma lista de pontos, e não uma imagem. Só ao concluir eles viram um PNG. A API não confia no que chega: abre a imagem, recorta as bordas e recusa se estiver em branco.
+
+Registrar a ordem faz várias coisas de uma vez: grava a ordem e as fotos, encerra a visita, escreve na conversa e resolve o chamado. Tudo na mesma transação: se uma parte falhar, nenhuma vale.
+
 ### ORM (SQLAlchemy)
 
 *Arquivos: `app/models/`*
@@ -301,6 +322,8 @@ No computador os testes usam SQLite na memória, que é rápido. Na CI usam MySQ
 | Regravar a foto recebida | Guardar o arquivo como veio | O nome e o tipo do arquivo podem mentir. Abrir e gravar de novo garante que é uma imagem e apaga o GPS |
 | Visita em tabela própria | Um status "visita agendada" | O chamado continua em atendimento e a conversa segue aberta. A visita tem o próprio caminho: proposta, confirmada ou recusada |
 | Data da visita sem hora nem fuso | Data e hora em UTC | É um dia do calendário. Convertido para UTC, o dia 15 poderia virar 14 em outro fuso |
+| Prazo gravado no chamado | Calcular toda vez | O banco ordena e filtra por ele com um índice. O preço é lembrar de recalcular quando algo muda, então a conta fica numa função só |
+| PDF pela impressão do navegador | Gerar no servidor | Todo aparelho já faz, sem mais uma biblioteca |
 | Desativar usuário | Apagar | Apagar quebraria os chamados e o histórico ligados a ele |
 | Status guardado como texto | `ENUM` do MySQL | Incluir um valor novo não exige mudar o tipo da coluna |
 | Datas em UTC | Horário local | Não depende do fuso do servidor. O navegador converte na hora de mostrar |
@@ -393,7 +416,7 @@ Para versionar o banco junto com o código. Qualquer pessoa roda `alembic upgrad
 Mudar a tela antes de a API responder e desfazer se ela recusar. Usei ao assumir e mudar o status. Não usaria numa ação crítica, como um pagamento.
 
 **25. Como você garante que o código funciona?**
-Os testes da API cobrem login, permissões, transições, a conversa e as visitas, inclusive os casos que devem falhar. Os testes de tela abrem um navegador e fazem o caminho completo, do pedido à solução. O GitHub Actions roda tudo a cada push, com MySQL real. E o Docker garante que o ambiente é o mesmo em qualquer computador.
+Os testes da API cobrem login, permissões, transições, a conversa, as visitas e os prazos, inclusive os casos que devem falhar. Os testes de tela abrem um navegador e fazem o caminho completo, do pedido à solução. O GitHub Actions roda tudo a cada push, com MySQL real. E o Docker garante que o ambiente é o mesmo em qualquer computador.
 
 ## 7. Exercícios
 
@@ -402,6 +425,6 @@ Do mais fácil para o mais difícil. Faça cada um numa branch e rode `pytest` n
 1. Mude o tamanho mínimo do título de 5 para 15 letras na API. Quais testes quebram, e por quê? O que o site mostra se você digitar um título de 10 letras?
 2. Em `/docs`, clique em *Authorize*, entre como cliente e tente `GET /usuarios`. Explique a resposta.
 3. Crie um filtro por técnico em `GET /chamados` (`?tecnico_id=2`) e um teste para ele.
-4. Adicione o campo `telefone` ao usuário: model, migração, schema e tela.
+4. Adicione o campo `apelido` ao usuário: model, migração, schema e tela. O `telefone` já percorreu esse caminho: siga-o como modelo.
 5. A conversa (`app/services/mensagens.py`) passa por todas as camadas: siga uma mensagem da tela até o banco. Depois, permita apagar a própria mensagem por até 1 minuto: endpoint, regra, testes e tela.
 6. Apague a linha `travar_chamado(...)` de `assumir_chamado` e rode `tests/test_simultaneos.py` no MySQL. Explique o que aconteceu e por que o SQLite pula esse teste.

@@ -31,9 +31,14 @@ Aqui, cada pedido vira um chamado com dono, responsável, prioridade e status. T
 | Assumir chamado | | se estiver sem técnico | qualquer um não resolvido |
 | Iniciar e resolver | | os seus | todos |
 | Conversar e enviar fotos no chamado em atendimento | nos seus | nos seus | nos que assumir |
+| Usar respostas prontas na conversa | | ✅ | ✅ |
 | Propor visita | | nos seus | nos que assumir |
 | Confirmar visita ou pedir outra data | ✅ | | |
-| Reabrir chamado resolvido | | | ✅ |
+| Preencher a ordem de serviço da visita | | nos seus | nos que assumir |
+| Assinar, ver e imprimir a ordem de serviço | nos seus | só ver e imprimir | só ver e imprimir |
+| Dar nota ao atendimento | ✅ | | |
+| Reabrir chamado resolvido | por 7 dias | | ✅ |
+| Cuidar das respostas prontas | | | ✅ |
 | Ver indicadores | | | ✅ |
 | Criar usuários, ativar e desativar | | | ✅ |
 | Trocar a própria senha | ✅ | ✅ | ✅ |
@@ -45,11 +50,17 @@ Quando o técnico assume, abre uma conversa entre ele e o cliente dentro do pró
 
 Quando a conversa não basta, o técnico propõe uma visita, com dia e período. O cliente confirma e informa o endereço, ou pede outra data. Cada passo também aparece na conversa.
 
+No dia da visita, o técnico preenche a **ordem de serviço** pelo celular: o que foi feito, o material usado e as fotos. O cliente assina na tela com o dedo. O resultado é uma folha para imprimir ou salvar em PDF, que fica guardada no chamado.
+
+Cada chamado tem um **prazo**, conforme a prioridade: 4 horas para alta, 24 para média e 72 para baixa. Se uma visita foi confirmada para depois disso, vale o fim do período combinado. A equipe vê o que está perto de vencer, e o administrador vê quantos foram cumpridos.
+
+Depois de resolvido, o cliente dá uma **nota** de 1 a 5. Se o problema voltar em até 7 dias, ele reabre o chamado, que volta para o mesmo técnico.
+
 O técnico tem uma tela para cada etapa: **Aguardando** (por prioridade), **Meus atendimentos** (separados entre "sua vez de responder" e "esperando o cliente"), **Visitas** (a agenda, por dia, com o endereço), **Com a equipe** e **Resolvidos**.
 
 O cliente vê **Meus chamados** (separados entre "confirme a visita", "sua vez de responder", "visita marcada", "com o técnico" e "na fila") e **Resolvidos**. Para abrir um chamado, ele escolhe o motivo e depois conta o problema.
 
-O administrador começa pela **Visão geral** (os números do dia, quem precisa de um técnico e a carga da equipe) e também tem **Visitas** (a agenda da equipe toda), **Todos os chamados** e **Usuários**.
+O administrador começa pela **Visão geral** (os números do dia, os prazos, a nota dos clientes, quem precisa de um técnico e a carga da equipe) e também tem **Visitas** (a agenda da equipe toda), **Todos os chamados**, **Usuários** e **Respostas prontas**.
 
 O site também tem busca rápida (`Ctrl K`), filtros, exportação para CSV, tema claro e escuro e versão para celular.
 
@@ -136,6 +147,8 @@ docker compose -f docker-compose.producao.yml --env-file .env.producao up -d --b
 docker compose -f docker-compose.producao.yml --env-file .env.producao exec api python -m app.criar_admin
 ```
 
+Os prazos e os dias para reabrir também ficam no `.env.producao`. Mudar um prazo vale para os próximos chamados.
+
 Se o único administrador esquecer a senha, rode o segundo comando de novo com outro email.
 
 **3. HTTPS.** Só o site é publicado, em `127.0.0.1:3000`. Na frente dele vai um servidor com HTTPS. Com o [Caddy](https://caddyserver.com), que cuida do certificado sozinho, basta:
@@ -195,6 +208,10 @@ erDiagram
     usuarios ||--o{ leituras_conversa : "leu até"
     chamados ||--o{ visitas : "tem"
     mensagens ||--o| fotos : "tem"
+    chamados ||--o{ ordens_servico : "tem"
+    visitas ||--o| ordens_servico : "gera"
+    usuarios ||--o{ ordens_servico : "preenche (tecnico_id)"
+    ordens_servico ||--o{ fotos_ordem : "tem"
 
     usuarios {
         int id PK
@@ -202,6 +219,9 @@ erDiagram
         varchar email UK
         varchar senha_hash
         varchar perfil "cliente, tecnico, admin"
+        varchar telefone "só números"
+        varchar endereco
+        varchar plano
         bool ativo
         int versao_sessao "aumenta quando a senha muda"
         bool trocar_senha "entrou com senha provisória"
@@ -216,6 +236,9 @@ erDiagram
         varchar status "aberto, em_andamento, resolvido"
         int cliente_id FK
         int tecnico_id FK "vazio até alguém assumir"
+        datetime prazo "até quando resolver"
+        int nota "1 a 5, dada pelo cliente"
+        varchar comentario_nota
         datetime criado_em
         datetime atualizado_em
     }
@@ -255,6 +278,31 @@ erDiagram
         datetime criado_em
         datetime atualizado_em
     }
+    ordens_servico {
+        int id PK
+        int chamado_id FK
+        int visita_id FK,UK
+        int tecnico_id FK
+        text servico
+        text material
+        bool resolvido "falso se ainda falta algo"
+        varchar assinado_por
+        blob assinatura "PNG"
+        datetime criado_em
+    }
+    fotos_ordem {
+        int id PK
+        int ordem_id FK
+        int largura
+        int altura
+        mediumblob dados "JPEG já reduzido"
+    }
+    respostas_prontas {
+        int id PK
+        varchar titulo
+        text texto
+        datetime criado_em
+    }
 ```
 
 ### Pastas
@@ -282,6 +330,7 @@ frontend/      site em Next.js (tem README próprio)
 | `POST /auth/registrar` | Cria uma conta de cliente | público |
 | `POST /auth/login` | Devolve o token JWT | público |
 | `GET /auth/me` | Dados de quem está logado | logado |
+| `PATCH /auth/me` | Muda o próprio nome, telefone e endereço | logado |
 | `POST /auth/senha` | Troca a própria senha | logado |
 | `POST /chamados` | Abre um chamado | cliente |
 | `GET /chamados` | Lista com filtros, busca, ordenação e paginação | logado |
@@ -297,6 +346,12 @@ frontend/      site em Next.js (tem README próprio)
 | `POST /chamados/{id}/visita/confirmar` | Confirma e informa o endereço | cliente dono |
 | `POST /chamados/{id}/visita/recusar` | Pede outra data | cliente dono |
 | `DELETE /chamados/{id}/visita` | Cancela a visita | técnico responsável |
+| `POST /chamados/{id}/ordens` | Registra a ordem de serviço, com assinatura e fotos | técnico responsável |
+| `GET /chamados/{id}/ordens/{id}` | A ordem de serviço | quem vê o chamado |
+| `POST /chamados/{id}/avaliacao` | Dá uma nota de 1 a 5 | cliente dono |
+| `POST /chamados/{id}/reabrir` | Avisa que o problema voltou | cliente dono |
+| `GET /respostas` | Respostas prontas | técnico, admin |
+| `POST /respostas`, `PUT` e `DELETE /respostas/{id}` | Cria, muda e exclui | admin |
 | `GET /usuarios` | Lista usuários | admin |
 | `POST /usuarios` | Cria usuário de qualquer perfil | admin |
 | `PATCH /usuarios/{id}` | Edita, ativa ou desativa | admin |
@@ -332,9 +387,9 @@ npm run lint
 npm run test:telas      # gera o site e usa um Chrome de verdade para testar as telas
 ```
 
-Os testes de tela sobem uma API e um site só para eles, com banco temporário. Um cliente, um técnico e um admin usam o sistema em janelas separadas: abrem chamado, conversam, mandam foto, combinam visita e recuperam a senha. Também conferem se tudo cabe na tela do celular.
+Os testes de tela sobem uma API e um site só para eles, com banco temporário. Um cliente, um técnico e um admin usam o sistema em janelas separadas: abrem chamado, conversam, mandam foto, combinam visita, assinam a ordem de serviço, dão nota e recuperam a senha. Também conferem se tudo cabe na tela do celular.
 
-Os testes da API cobrem login, senhas, permissões de cada perfil, criação e busca de chamados, transições de status, conversa, fotos, visitas, limites e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
+Os testes da API cobrem login, senhas, permissões de cada perfil, criação e busca de chamados, transições de status, conversa, fotos, visitas, ordens de serviço, prazos, avaliação, limites e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
 
 ## Decisões técnicas
 
@@ -355,9 +410,13 @@ Os testes da API cobrem login, senhas, permissões de cada perfil, criação e b
 - **Foto no banco, e não em uma pasta.** Depois de reduzida ela tem poucas centenas de KB, é gravada na mesma transação da mensagem e entra no mesmo backup. Com muito volume, o próximo passo seria um serviço de arquivos, como o S3.
 - **Backup que confere a si mesmo.** Uma cópia só vale se terminar com a última linha que o `mysqldump` escreve. E em vez de esperar 24 horas, o serviço olha a data da última cópia: funciona mesmo se o computador passar a noite desligado.
 - **Visita em tabela própria, sem criar um novo status.** O chamado continua "em atendimento" enquanto a visita vai de proposta a confirmada. Remarcar cria outra linha, então o histórico das datas não se perde.
+- **Prazo gravado no chamado, e não calculado na hora.** Assim o banco consegue ordenar e filtrar por ele com um índice, e mudar a configuração não altera o que já foi combinado.
+- **PDF pela impressão do navegador.** A folha tem um estilo próprio para o papel, e todo celular e computador já sabe salvar em PDF. Gerar o arquivo no servidor pediria mais uma biblioteca para o mesmo resultado.
 
 ## Limitações e próximos passos
 
 - Sair apaga o cookie, mas o token em si vale até vencer (8 horas) ou até a senha mudar. Uma lista de tokens revogados resolveria.
 - O sistema não envia mensagens para fora do site: avisos aparecem com ele aberto, e quem esquece a senha pede uma provisória ao administrador.
+- O prazo conta horas corridas, sem descontar noites, fins de semana e feriados.
+- A assinatura na tela serve como comprovante da visita, mas não é uma assinatura digital com certificado.
 - O limite de tentativas é por email. Contra quem testa uma senha comum em milhares de contas, o lugar certo é o servidor na frente do site (Nginx, Cloudflare), que enxerga o IP.
