@@ -26,6 +26,7 @@ test("o cliente dá uma nota, avisa que o problema voltou e o técnico retoma", 
   await cliente.getByLabel("O que está acontecendo?").fill("Caiu de novo hoje cedo.");
   await cliente.getByRole("button", { name: "Reabrir chamado" }).click();
   await expect(cliente.getByText("Seu chamado foi reaberto")).toBeVisible();
+  await expect(cliente.getByRole("log")).toContainText("O problema voltou. Caiu de novo hoje cedo.", { timeout: 3_000 });
   await expect(cliente.getByRole("button", { name: "O problema voltou" })).toHaveCount(0);
 
   // O chamado volta para o mesmo técnico, com o motivo na conversa.
