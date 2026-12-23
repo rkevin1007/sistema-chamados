@@ -36,7 +36,7 @@ function Conteudo() {
   const voltar = useVoltar(id);
 
   return (
-    <Pagina className="max-w-[80rem]!">
+    <Pagina className="max-w-none!">
       <Link
         href={voltar.href}
         className="-ml-2 inline-flex h-10 items-center gap-2 rounded-lg px-2 font-semibold text-ligacao hover:bg-hover"
@@ -61,7 +61,7 @@ function Conteudo() {
 
 export function DetalheChamadoSkeleton() {
   return (
-    <Pagina className="max-w-[80rem]!">
+    <Pagina className="max-w-none!">
       <Folha className="mt-13 p-4 sm:p-8">
         <FichaSkeleton />
       </Folha>

@@ -8,9 +8,9 @@ from app.models.tempo import agora_utc
 
 
 class RespostaPronta(Base):
-    """Um texto que a equipe usa sempre. O técnico insere na conversa e pode mudar antes de enviar.
+    """Um texto que a equipe usa sempre. Na conversa, um toque envia.
 
-    {cliente} e {tecnico} viram o primeiro nome de cada um na hora de inserir.
+    {cliente} e {tecnico} viram o primeiro nome de cada um na hora de enviar.
     """
 
     __tablename__ = "respostas_prontas"

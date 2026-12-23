@@ -82,7 +82,7 @@ export function PainelVisita({ chamado, aoMudar }: { chamado: Chamado; aoMudar: 
   return (
     <section
       aria-label="Visita"
-      className={clsx("order-first w-full rounded-xl p-4", passou ? "bg-alerta-tinta" : confirmada ? "bg-sucesso-tinta" : "bg-tinta")}
+      className={clsx("rounded-2xl p-4 sm:p-5", passou ? "bg-alerta-tinta" : confirmada ? "bg-sucesso-tinta" : "bg-tinta")}
     >
       <div className="flex gap-3">
         <Icone
@@ -118,7 +118,7 @@ export function PainelVisita({ chamado, aoMudar }: { chamado: Chamado; aoMudar: 
       {souResponsavel && (
         <div className="mt-4 flex flex-wrap gap-2 *:grow">
           {podePreencherOrdem(chamado, usuario) && (
-            <Link href={`/chamados/${chamado.id}/ordem`} className={clsx(classesBotao("primario", "lg"), "w-full px-3!")}>
+            <Link href={`/chamados/${chamado.id}/ordem`} className={clsx(classesBotao("primario", "lg"), "w-full px-3! max-[22.5rem]:[&>svg]:hidden")}>
               <ClipboardPen className="size-4.5 shrink-0" aria-hidden />
               Preencher ordem de serviço
             </Link>
@@ -157,13 +157,23 @@ function useEnvio(aoConcluir: (c: Chamado) => void) {
   return { enviando, erro, enviar };
 }
 
-function Rodape({ aoFechar, enviando, children }: { aoFechar: () => void; enviando: boolean; children: React.ReactNode }) {
+function Rodape({
+  aoFechar,
+  enviando,
+  perigo = false,
+  children,
+}: {
+  aoFechar: () => void;
+  enviando: boolean;
+  perigo?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex justify-end gap-2 pt-1">
       <Botao variante="fantasma" onClick={aoFechar}>
         Voltar
       </Botao>
-      <Botao type="submit" carregando={enviando}>
+      <Botao type="submit" variante={perigo ? "perigo" : "primario"} carregando={enviando}>
         {children}
       </Botao>
     </div>
@@ -358,7 +368,7 @@ function JanelaCancelar({ chamado, aoFechar, aoConcluir }: PropsJanela) {
           {primeiroNome(chamado.cliente.nome)} será avisado na conversa. O chamado continua em atendimento com você.
         </p>
         {erro && <ErroFormulario>{erro}</ErroFormulario>}
-        <Rodape aoFechar={aoFechar} enviando={enviando}>
+        <Rodape aoFechar={aoFechar} enviando={enviando} perigo>
           Cancelar visita
         </Rodape>
       </form>

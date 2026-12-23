@@ -62,7 +62,7 @@ function Conteudo() {
   if (!ordem) return <DocumentoSkeleton />;
 
   return (
-    <Pagina className="max-w-4xl! print:max-w-none! print:p-0!">
+    <Pagina className="max-w-4xl! print:max-w-none!">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href={`/chamados/${id}`} className="-ml-2 inline-flex h-10 items-center gap-2 rounded-lg px-2 font-semibold text-ligacao hover:bg-hover">
           <ArrowLeft className="size-4.5" aria-hidden />

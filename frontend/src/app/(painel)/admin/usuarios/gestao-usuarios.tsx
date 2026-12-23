@@ -110,7 +110,7 @@ export function GestaoUsuarios() {
   }
 
   return (
-    <Pagina className="max-w-[92rem]!">
+    <Pagina className="max-w-none!">
       <CabecalhoPagina
         titulo="Usuários"
         descricao="Clientes criam a própria conta. Técnicos e administradores são criados aqui."
@@ -170,7 +170,7 @@ export function GestaoUsuarios() {
                 />
               ))}
             </ul>
-            <div className="-mx-5 mt-2">
+            <div className="mt-2 *:px-0">
               <Paginacao
                 pagina={resultado.pagina}
                 paginas={resultado.paginas}
@@ -210,8 +210,6 @@ export function GestaoUsuarios() {
   );
 }
 
-const classeIcone =
-  "flex size-10 items-center justify-center rounded-lg text-suave transition-colors hover:bg-hover hover:text-texto";
 const ICONE_PERFIL: Record<Perfil, LucideIcon> = { cliente: House, tecnico: Wrench, admin: ShieldCheck };
 
 /** Uma pessoa: quem é, o que faz no sistema e se pode entrar. */
@@ -230,38 +228,16 @@ function CartaoUsuario({
 }) {
   const Icone = ICONE_PERFIL[usuario.perfil];
   return (
-    <li className="flex flex-col rounded-2xl bg-folha p-5 pb-3">
+    <li className="flex flex-col rounded-2xl bg-folha p-5">
       <div className="flex items-center gap-3.5">
         <Avatar nome={usuario.nome} tamanho="lg" className={usuario.ativo ? undefined : "bg-hover text-suave"} />
         <div className="min-w-0 flex-1">
-          <p className={clsx("truncate font-bold", !usuario.ativo && "text-suave")} title={usuario.nome}>
+          <p className={clsx("font-bold wrap-anywhere", !usuario.ativo && "text-suave")}>
             {usuario.nome}
           </p>
-          <p className="truncate text-nota text-suave" title={usuario.email}>
+          <p className="text-nota text-suave wrap-anywhere">
             {usuario.email}
           </p>
-        </div>
-        <div className="-mr-1.5 flex shrink-0 self-start">
-          <button
-            type="button"
-            onClick={aoEditar}
-            aria-label={`Editar cadastro de ${usuario.nome}`}
-            title="Editar cadastro"
-            className={classeIcone}
-          >
-            <Pencil className="size-4.5" />
-          </button>
-          {!souEu && (
-            <button
-              type="button"
-              onClick={aoPedirSenha}
-              aria-label={`Gerar senha provisória para ${usuario.nome}`}
-              title="Gerar senha provisória"
-              className={classeIcone}
-            >
-              <KeyRound className="size-4.5" />
-            </button>
-          )}
         </div>
       </div>
       <p className="mt-4 flex items-center gap-2 text-nota text-suave">
@@ -269,16 +245,33 @@ function CartaoUsuario({
         <span className="font-semibold text-texto-2">{PERFIS[usuario.perfil].rotulo}</span>
         desde {formatarDiaCurto(usuario.criado_em)}
       </p>
-      <p className="mt-1.5 mb-1 truncate text-nota text-suave">
+      <p className="mt-1.5 mb-4 text-nota text-suave">
         {[usuario.telefone && formatarTelefone(usuario.telefone), usuario.plano].filter(Boolean).join(", ") || "Sem telefone no cadastro"}
       </p>
-      <div className="mt-3 flex min-h-11 items-center border-t border-linha pt-2">
+      <div className="mt-auto flex min-h-11 items-center border-t border-linha pt-2">
         {souEu ? (
           <p className="flex h-11 items-center text-nota text-suave">Esta é a sua conta.</p>
         ) : (
           <Interruptor ligado={usuario.ativo} rotulo={`Acesso de ${usuario.nome}`} aoMudar={aoMudar}>
             {usuario.ativo ? "Pode entrar no sistema" : "Sem acesso ao sistema"}
           </Interruptor>
+        )}
+      </div>
+      <div className="mt-1 flex gap-2 *:flex-1">
+        <Botao variante="secundario" tamanho="sm" onClick={aoEditar} aria-label={`Editar cadastro de ${usuario.nome}`}>
+          <Pencil className="size-4" aria-hidden />
+          Editar
+        </Botao>
+        {!souEu && (
+          <Botao
+            variante="secundario"
+            tamanho="sm"
+            onClick={aoPedirSenha}
+            aria-label={`Gerar senha provisória para ${usuario.nome}`}
+          >
+            <KeyRound className="size-4" aria-hidden />
+            Gerar senha
+          </Botao>
         )}
       </div>
     </li>

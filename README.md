@@ -12,14 +12,21 @@ Num provedor pequeno, os pedidos de suporte chegam por telefone e mensagem e se 
 
 Aqui, cada pedido vira um chamado com dono, responsável, prioridade e status. Toda mudança fica registrada com quem fez e quando.
 
+## Como funciona
+
+![Animação: a cliente abre um chamado, o técnico assume, responde com um toque, marca como resolvido e a cliente dá nota cinco](docs/imagens/demonstracao.gif)
+
 ## Capturas de tela
 
-<!-- TODO: colocar as imagens em docs/imagens/ e trocar cada linha por ![descrição](docs/imagens/arquivo.png) -->
+| A fila do técnico, por urgência | O chamado, com a conversa e a ficha ao lado |
+| :---: | :---: |
+| ![Tela Aguardando, com os chamados separados por prioridade e o botão Assumir](docs/imagens/aguardando.png) | ![Tela de um chamado em atendimento, com a foto do roteador na conversa](docs/imagens/detalhe.png) |
+| **O painel do administrador** | **A entrada, com contas de demonstração** |
+| ![Painel com os totais, o que passou do prazo e a nota dos clientes](docs/imagens/painel.png) | ![Tela de login](docs/imagens/login.png) |
 
-- 📷 *Captura pendente: tela de login (`docs/imagens/login.png`)*
-- 📷 *Captura pendente: chamados aguardando, na visão do técnico (`docs/imagens/aguardando.png`)*
-- 📷 *Captura pendente: detalhe do chamado com histórico (`docs/imagens/detalhe.png`)*
-- 📷 *Captura pendente: painel do administrador (`docs/imagens/painel.png`)*
+No celular, para o cliente, o técnico e o administrador:
+
+![Três telas de celular: os chamados do cliente, a conversa do técnico e o painel do administrador](docs/imagens/celular.png)
 
 ## O que cada perfil faz
 
@@ -56,13 +63,15 @@ Cada chamado tem um **prazo**, conforme a prioridade: 4 horas para alta, 24 para
 
 Depois de resolvido, o cliente dá uma **nota** de 1 a 5. Se o problema voltar em até 7 dias, ele reabre o chamado, que volta para o mesmo técnico.
 
+Na conversa, a equipe tem **respostas prontas**: botões que enviam a frase com um toque, já com o nome do cliente. Em “Mais respostas”, dá para mudar o texto antes de enviar.
+
 O técnico tem uma tela para cada etapa: **Aguardando** (por prioridade), **Meus atendimentos** (separados entre "sua vez de responder" e "esperando o cliente"), **Visitas** (a agenda, por dia, com o endereço), **Com a equipe** e **Resolvidos**.
 
 O cliente vê **Meus chamados** (separados entre "confirme a visita", "sua vez de responder", "visita marcada", "com o técnico" e "na fila") e **Resolvidos**. Para abrir um chamado, ele escolhe o motivo e depois conta o problema.
 
 O administrador começa pela **Visão geral** (os números do dia, os prazos, a nota dos clientes, quem precisa de um técnico e a carga da equipe) e também tem **Visitas** (a agenda da equipe toda), **Todos os chamados**, **Usuários** e **Respostas prontas**.
 
-O site também tem busca rápida (`Ctrl K`), filtros, exportação para CSV, tema claro e escuro e versão para celular.
+O site também tem busca rápida (`Ctrl K`), filtros, planilha para abrir no Excel, tema claro e escuro e versão para celular.
 
 ## Como rodar
 
@@ -387,7 +396,7 @@ npm run lint
 npm run test:telas      # gera o site e usa um Chrome de verdade para testar as telas
 ```
 
-Os testes de tela sobem uma API e um site só para eles, com banco temporário. Um cliente, um técnico e um admin usam o sistema em janelas separadas: abrem chamado, conversam, mandam foto, combinam visita, assinam a ordem de serviço, dão nota e recuperam a senha. Também conferem se tudo cabe na tela do celular.
+Os testes de tela sobem uma API e um site só para eles, com banco temporário. Um cliente, um técnico e um admin usam o sistema em janelas separadas: abrem chamado, conversam, mandam foto, combinam visita, assinam a ordem de serviço, dão nota e recuperam a senha. Também abrem todas as telas em oito tamanhos, do celular pequeno ao monitor grande, e conferem se tudo cabe e se os botões têm tamanho para o dedo.
 
 Os testes da API cobrem login, senhas, permissões de cada perfil, criação e busca de chamados, transições de status, conversa, fotos, visitas, ordens de serviço, prazos, avaliação, limites e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
 

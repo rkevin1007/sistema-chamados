@@ -76,9 +76,9 @@ export function FormCadastro() {
         </Botao>
       </form>
 
-      <p className="mt-5 text-suave">
+      <p className="mt-3 text-suave">
         Já tem conta?{" "}
-        <Link href="/" className="font-semibold text-ligacao underline underline-offset-4">
+        <Link href="/" className="inline-block py-2.5 font-semibold text-ligacao underline underline-offset-4">
           Entrar
         </Link>
       </p>

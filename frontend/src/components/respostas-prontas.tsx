@@ -1,5 +1,7 @@
 "use client";
 
+import clsx from "clsx";
+import { MessageSquareText } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { api, ApiError, type RespostaPronta } from "@/lib/api";
@@ -19,7 +21,78 @@ export function preencher(texto: string, nomes: NomesDaConversa) {
 /** Ignora maiúsculas e acentos: "tecnico" encontra "técnico". */
 const simples = (texto: string) => texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** Lista para o técnico escolher um texto durante a conversa. */
+const A_VISTA = 10; // as outras ficam na lista completa
+
+const classeBotaoResposta =
+  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-nota font-semibold whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-saida active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 pointer-coarse:h-10";
+
+/**
+ * Botões acima do campo da mensagem: um toque envia o texto. No celular e em janelas baixas,
+ * ficam em uma linha só, que rola para o lado, para sobrar espaço para as mensagens.
+ */
+export function RespostasRapidas({
+  nomes,
+  ocupado,
+  aoEnviar,
+  aoVerTodas,
+}: {
+  nomes: NomesDaConversa;
+  ocupado: boolean;
+  aoEnviar: (texto: string) => void;
+  aoVerTodas: () => void;
+}) {
+  const [respostas, setRespostas] = useState<RespostaPronta[] | null>(null);
+  const carregar = useCallback(async () => {
+    try {
+      setRespostas(await api.listarRespostas());
+    } catch {
+      setRespostas([]); // "Mais respostas" continua ali, com o erro e o botão de tentar de novo
+    }
+  }, []);
+  useCarregar(carregar);
+
+  return (
+    <div
+      role="group"
+      aria-label="Respostas prontas"
+      className="-mx-3 mb-2.5 flex items-center gap-1.5 overflow-x-auto px-3 py-1 [scrollbar-width:thin] pointer-coarse:[scrollbar-width:none] [@media(min-width:64rem)_and_(min-height:54rem)]:flex-wrap"
+    >
+      <span className="mr-1 shrink-0 text-nota text-suave">Enviar:</span>
+      {respostas === null && <Skeleton className="h-9 w-64 rounded-full" />}
+      {respostas?.slice(0, A_VISTA).map((r) => {
+        const texto = preencher(r.texto, nomes);
+        return (
+          <button
+            key={r.id}
+            type="button"
+            disabled={ocupado}
+            title={texto}
+            // O segundo clique de um clique duplo não envia de novo.
+            onClick={(e) => e.detail < 2 && aoEnviar(texto)}
+            className={clsx(classeBotaoResposta, "border-borda-campo/60 text-texto-2 hover:border-ligacao hover:bg-tinta hover:text-ligacao")}
+          >
+            {r.titulo}
+          </button>
+        );
+      })}
+      {/* Fica preso à direita enquanto a fila rola por baixo. */}
+      <span className="sticky -right-3 -mr-3 shrink-0 bg-folha pr-3">
+        <button
+          type="button"
+          disabled={ocupado}
+          onClick={aoVerTodas}
+          title="Ver todas e mudar o texto antes de enviar"
+          className={clsx(classeBotaoResposta, "border-transparent text-ligacao hover:bg-hover")}
+        >
+          <MessageSquareText className="size-4" aria-hidden />
+          <span className="max-sm:sr-only">Mais respostas</span>
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/** A lista completa: o texto escolhido vai para o campo, para mudar antes de enviar. */
 export function EscolherResposta({
   nomes,
   aoFechar,

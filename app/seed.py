@@ -243,6 +243,12 @@ RESPOSTAS = [
         "Está tudo funcionando por aí, {cliente}? Se estiver, vou marcar o chamado como "
         "resolvido. Se o problema voltar, você pode reabrir por aqui.",
     ),
+    ("Estou verificando", "Estou verificando aqui, {cliente}. Já te respondo."),
+    (
+        "Avisar da visita",
+        "Pelo que vimos, vou precisar ir até aí. Vou propor uma data, e você confirma por aqui.",
+    ),
+    ("Despedida", "Por nada, {cliente}! Se precisar de algo, é só chamar."),
 ]
 
 

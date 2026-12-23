@@ -67,7 +67,7 @@ export function NovoChamado() {
 
   if (!motivo) {
     return (
-      <Pagina className="max-w-[92rem]!">
+      <Pagina className="max-w-none!">
         <CabecalhoPagina titulo="O que está acontecendo?" descricao="Escolha o motivo. Ele ajuda o técnico a saber por onde começar." />
         <div className="mt-7">
           <EscolherMotivo />

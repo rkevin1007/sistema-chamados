@@ -9,9 +9,8 @@ from app.schemas.resposta import RespostaSalvar
 
 
 def listar(sessao: Session) -> list[RespostaPronta]:
-    return list(
-        sessao.scalars(select(RespostaPronta).order_by(RespostaPronta.titulo, RespostaPronta.id))
-    )
+    """Na ordem em que foram criadas: as primeiras viram botões na conversa."""
+    return list(sessao.scalars(select(RespostaPronta).order_by(RespostaPronta.id)))
 
 
 def _buscar(sessao: Session, resposta_id: int) -> RespostaPronta:

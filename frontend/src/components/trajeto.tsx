@@ -20,12 +20,12 @@ export function Trajeto({
   const concluido = status === "resolvido";
 
   return (
-    <ol className="@container grid grid-cols-3">
+    <ol className="@container grid grid-cols-[1fr_1fr_auto]">
       {ORDEM_STATUS.map((s, i) => {
         const feito = i < atual || concluido;
         const agora = i === atual && !concluido;
         return (
-          <li key={s} aria-current={agora ? "step" : undefined} className="relative pr-3">
+          <li key={s} aria-current={agora ? "step" : undefined} className="relative pr-3 last:pr-0">
             {i < ORDEM_STATUS.length - 1 && (
               <span aria-hidden className="absolute top-[11px] right-1 left-8 h-0.5 rounded-full bg-trilho">
                 <span

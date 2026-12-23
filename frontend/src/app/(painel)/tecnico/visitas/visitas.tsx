@@ -2,7 +2,7 @@
 
 import { CalendarCheck } from "lucide-react";
 import { CartaoChamado, GradeCartoes } from "@/components/cartao-chamado";
-import { Grupo, TelaChamados } from "@/components/tela-chamados";
+import { Grupo, Grupos, TelaChamados } from "@/components/tela-chamados";
 import type { Chamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
 import { ETAPAS, etapaDe, linkDaEtapa } from "@/lib/etapas";
@@ -59,11 +59,11 @@ export function Visitas() {
         const proximas = emOrdem.filter((c) => !passadas.includes(c));
         const dias = [...new Set(proximas.map((c) => c.visita!.data))];
         return (
-          <div className="space-y-9">
+          <Grupos>
             {passadas.length > 0 &&
               grupo("O dia já passou", passadas, "Marque como resolvido ou combine outra data.")}
             {dias.map((dia) => grupo(diaDaVisita(dia), proximas.filter((c) => c.visita!.data === dia)))}
-          </div>
+          </Grupos>
         );
       }}
     </TelaChamados>

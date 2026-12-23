@@ -1,7 +1,7 @@
 "use client";
 
 import { CartaoChamado, GradeCartoes } from "@/components/cartao-chamado";
-import { Grupo, TelaChamados } from "@/components/tela-chamados";
+import { Grupo, Grupos, TelaChamados } from "@/components/tela-chamados";
 import { CabecalhoPagina, Pagina } from "@/components/ui";
 import type { Chamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
@@ -19,7 +19,7 @@ export function MeusChamados() {
   // Sem nada em aberto, a tela vira direto a pergunta: qual é o problema?
   if (chamados && !chamados.some((c) => c.status !== "resolvido")) {
     return (
-      <Pagina className="max-w-[92rem]!">
+      <Pagina className="max-w-none!">
         <CabecalhoPagina
           titulo={`Tudo certo por aí${usuario ? `, ${primeiroNome(usuario.nome)}` : ""}?`}
           descricao="Você não tem nenhum chamado em aberto. Se algo não estiver funcionando, escolha o motivo."
@@ -66,7 +66,7 @@ export function MeusChamados() {
         const comTecnico = doTecnico.filter((c) => !comVisita.includes(c));
         const naFila = abertos.filter((c) => c.status === "aberto");
         return (
-          <div className="space-y-9">
+          <Grupos>
             {propostas.length > 0 && (
               <Grupo titulo="Confirme a visita" quantidade={propostas.length} descricao="Veja se o dia é bom para você.">
                 {cartoes(propostas, "Responder")}
@@ -92,7 +92,7 @@ export function MeusChamados() {
                 {cartoes(naFila, "Ver detalhes")}
               </Grupo>
             )}
-          </div>
+          </Grupos>
         );
       }}
     </TelaChamados>

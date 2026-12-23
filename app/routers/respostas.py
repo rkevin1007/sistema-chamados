@@ -9,7 +9,7 @@ router = APIRouter(prefix="/respostas", tags=["Respostas prontas"])
 
 @router.get("", response_model=list[RespostaPronta])
 def listar_respostas(sessao: SessaoDep, _: EquipeDep):
-    """Em ordem alfabética, para a equipe escolher durante a conversa."""
+    """Na ordem em que foram criadas, para a equipe usar durante a conversa."""
     return servico.listar(sessao)
 
 

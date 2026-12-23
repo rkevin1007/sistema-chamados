@@ -3,17 +3,19 @@ import { Loader2, Unplug, type LucideIcon } from "lucide-react";
 
 // ---------------------------------------------------------------- Botões
 
-type VarianteBotao = "primario" | "secundario" | "fantasma";
+type VarianteBotao = "primario" | "secundario" | "fantasma" | "perigo";
 type TamanhoBotao = "sm" | "md" | "lg";
 
 const VARIANTES: Record<VarianteBotao, string> = {
   primario: "bg-destaque text-white hover:bg-destaque-forte",
   secundario: "border border-borda-campo/60 bg-folha text-texto hover:bg-hover",
   fantasma: "text-texto-2 hover:bg-hover hover:text-texto",
+  /** Só na confirmação do que não tem volta: excluir, cancelar. */
+  perigo: "bg-perigo text-folha hover:opacity-90",
 };
 
 const TAMANHOS: Record<TamanhoBotao, string> = {
-  sm: "h-9 px-3 text-nota",
+  sm: "h-9 px-3 text-nota pointer-coarse:h-10",
   md: "h-10 px-4 text-corpo",
   lg: "h-12 px-5 text-corpo",
 };
@@ -70,9 +72,12 @@ export function Tecla({ children, className }: { children: React.ReactNode; clas
   );
 }
 
-/** Aparência dos campos de texto e listas de escolha. */
+/**
+ * Aparência dos campos de texto e listas de escolha.
+ * Em tela de toque a letra tem 16 px: com menos que isso, o iPhone dá zoom na página ao tocar no campo.
+ */
 export const classeCampo =
-  "h-11 w-full rounded-lg border border-borda-campo bg-folha px-3 text-corpo text-texto transition-colors hover:border-suave focus:border-ligacao focus:outline-2 focus:outline-offset-0 focus:outline-ligacao/30 aria-invalid:border-perigo";
+  "h-11 w-full rounded-lg border border-borda-campo bg-folha px-3 text-corpo text-texto transition-colors pointer-coarse:text-[1rem] hover:border-suave focus:border-ligacao focus:outline-2 focus:outline-offset-0 focus:outline-ligacao/30 aria-invalid:border-perigo";
 
 /** Chave de ligar e desligar, com o texto à esquerda. */
 export function Interruptor({
@@ -115,10 +120,15 @@ export function Interruptor({
 
 // ---------------------------------------------------------------- Estrutura
 
-/** Área de conteúdo das páginas. */
+/**
+ * Área de conteúdo das páginas. A moldura é igual em todas e fica no centro das telas largas;
+ * `className` muda só a largura do conteúdo, então o título não pula de lugar ao trocar de página.
+ */
 export function Pagina({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
-    <div className={clsx("w-full max-w-6xl px-4 py-6 sm:px-8 lg:px-10 lg:py-9", className)}>{children}</div>
+    <div className="mx-auto w-full max-w-[92rem] px-4 py-6 sm:px-8 lg:px-10 lg:py-9 print:max-w-none print:p-0">
+      <div className={clsx("max-w-6xl", className)}>{children}</div>
+    </div>
   );
 }
 
@@ -150,6 +160,12 @@ export function Folha({ className, children }: { className?: string; children: R
 
 export type Aba<T extends string> = { valor: T; rotulo: string; total?: number };
 
+/** Deixa a aba escolhida à vista quando a fila é mais larga que a tela. */
+function mostrarAba(aba: HTMLButtonElement | null) {
+  const fila = aba?.parentElement;
+  if (fila) fila.scrollLeft = aba.offsetLeft - (fila.clientWidth - aba.offsetWidth) / 2;
+}
+
 /** Abas com contador. */
 export function Abas<T extends string>({
   abas,
@@ -163,12 +179,13 @@ export function Abas<T extends string>({
   rotulo: string;
 }) {
   return (
-    <div role="group" aria-label={rotulo} className="-mx-1 flex gap-1 overflow-x-auto p-1">
+    <div role="group" aria-label={rotulo} className="relative -mx-1 flex gap-1 overflow-x-auto p-1 pointer-coarse:[scrollbar-width:none]">
       {abas.map((aba) => {
         const selecionada = aba.valor === ativa;
         return (
           <button
             key={aba.valor}
+            ref={selecionada ? mostrarAba : undefined}
             type="button"
             aria-pressed={selecionada}
             onClick={() => aoMudar(aba.valor)}

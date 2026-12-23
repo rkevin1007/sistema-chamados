@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ChevronRight, ClipboardCheck, FileSearch, Hand, MapPin, Phone, Router } from "lucide-react";
+import { ChevronRight, ClipboardCheck, Clock, FileSearch, Hand, MapPin, Phone, Router } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { api, ApiError, type Chamado, type ChamadoDetalhe, type ClienteDoChamado, type OrdemResumo, type StatusChamado } from "@/lib/api";
@@ -12,6 +12,7 @@ import { primeiroNome } from "@/lib/perfil";
 import { COR_PRAZO, situacaoDoPrazo } from "@/lib/prazo";
 import { podeRedistribuir, situacao } from "@/lib/regras";
 import { useUsuario } from "@/lib/sessao";
+import { visitaAtiva } from "@/lib/visita";
 import { BotaoProximoPasso } from "./botao-proximo-passo";
 import { Conversa } from "./conversa";
 import { EtiquetaPrioridade } from "./icones";
@@ -22,8 +23,8 @@ import { Trajeto } from "./trajeto";
 import { Botao, EstadoVazio, ErroApi, Skeleton } from "./ui";
 
 /**
- * O chamado completo, na página /chamados/12. No computador, a conversa fica à esquerda e a
- * situação com o próximo passo, à direita. No celular, tudo em uma coluna, na mesma ordem do código.
+ * O chamado completo, na página /chamados/12: o que fazer agora no alto, a conversa à esquerda e a
+ * ficha à direita. No celular, tudo em uma coluna, na mesma ordem do código.
  * Use com key={id}, para começar do zero ao trocar de chamado.
  */
 export function FichaChamado({
@@ -86,9 +87,9 @@ export function FichaChamado({
   if (!chamado) return <FichaSkeleton />;
 
   const ehCliente = usuario?.perfil === "cliente";
+  const meu = chamado.tecnico !== null && chamado.tecnico.id === usuario?.id;
   const estado = situacao(chamado, usuario);
   const atendendo = chamado.status === "em_andamento";
-  const categoria = CATEGORIA[chamado.categoria];
   // Reaberto e ainda aguardando também mostra o que já foi conversado.
   const temConversa = chamado.status !== "aberto" || chamado.tecnico !== null;
 
@@ -106,49 +107,74 @@ export function FichaChamado({
   // A lista muda antes do detalhe: só mostra quando os dois concordam que terminou.
   const avaliavel = chamado.status === "resolvido" && detalhe?.status === "resolvido" ? detalhe : null;
 
+  // A visita combinada e a avaliação ficam em destaque, antes da ficha. No celular, antes da conversa.
+  const visita = visitaAtiva(chamado);
+  const temDestaque = visita !== null || (ehCliente && avaliavel !== null);
+
   return (
     <article>
-      <header>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-nota text-suave">
-          <EtiquetaPrioridade prioridade={chamado.prioridade} />
-          <span className="font-semibold text-texto-2">{codigo(chamado.id)}</span>
-          <span>aberto {tempoDecorrido(chamado.criado_em, agora)}</span>
+      <header className="flex flex-wrap items-start justify-between gap-x-10 gap-y-5">
+        <div className="min-w-0 flex-1 basis-80">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-nota text-suave">
+            <EtiquetaPrioridade prioridade={chamado.prioridade} />
+            {!ehCliente && <EtiquetaPrazo chamado={chamado} agora={agora} />}
+            <span className="whitespace-nowrap">
+              <span className="mr-3 font-semibold text-texto-2">{codigo(chamado.id)}</span>
+              aberto {tempoDecorrido(chamado.criado_em, agora)}
+            </span>
+          </div>
+          <h1 className="mt-2 text-titulo font-bold tracking-tight wrap-anywhere">{chamado.titulo}</h1>
         </div>
-        <h1 className="mt-2 text-titulo font-bold tracking-tight wrap-anywhere">{chamado.titulo}</h1>
+        <div className="w-full xl:w-[25rem]">
+          <Trajeto status={chamado.status} notas={atendendo ? undefined : notas} />
+        </div>
       </header>
 
-      <div className="mt-6 grid gap-x-6 gap-y-7 lg:grid-cols-[minmax(0,1fr)_17.5rem] xl:gap-x-8 xl:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]">
-        {/* Situação e o que fazer agora */}
-        <section aria-label="Situação" className="rounded-2xl bg-fundo p-5 lg:col-start-2">
-          <Trajeto status={chamado.status} notas={atendendo ? undefined : notas} />
-          {/* No celular, durante o atendimento, quem conta a situação é a conversa logo abaixo. */}
-          <div className={clsx("mt-5", atendendo && "max-lg:hidden")}>
-            <p className="text-sub font-bold">{estado.titulo}</p>
-            <p className="mt-0.5 text-texto-2">{estado.detalhe}</p>
+      {/* O que está acontecendo e o que fazer agora. */}
+      <section
+        aria-label="Situação"
+        className={clsx(
+          "mt-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-2xl bg-fundo p-4 sm:px-5",
+          // No celular, durante o atendimento, quem conta a situação é a conversa logo abaixo.
+          atendendo && ehCliente && "max-lg:hidden",
+        )}
+      >
+        <div className={clsx("min-w-0 flex-1 basis-72", atendendo && meu && "max-lg:hidden")}>
+          <p className="text-sub font-bold">{estado.titulo}</p>
+          <p className="mt-0.5 max-w-[80ch] text-texto-2">{estado.detalhe}</p>
+        </div>
+        {!ehCliente && (
+          <div className="flex flex-wrap gap-2 empty:hidden max-lg:w-full max-lg:*:grow">
+            <BotaoProximoPasso chamado={chamado} aoMudar={aposMudar} />
+            {podeRedistribuir(chamado, usuario) && (
+              <Botao
+                variante="secundario"
+                tamanho="lg"
+                onClick={async () => {
+                  const atualizado = await assumir(chamado);
+                  if (atualizado) aposMudar(atualizado);
+                }}
+              >
+                <Hand className="size-4.5" aria-hidden />
+                Passar para mim
+              </Botao>
+            )}
+            {!visita && <PainelVisita chamado={chamado} aoMudar={aposMudar} />}
           </div>
-          {!ehCliente && (
-            <div className="mt-5 flex flex-wrap gap-2 empty:hidden *:grow">
-              <BotaoProximoPasso chamado={chamado} aoMudar={aposMudar} />
-              {podeRedistribuir(chamado, usuario) && (
-                <Botao
-                  variante="secundario"
-                  tamanho="lg"
-                  onClick={async () => {
-                    const atualizado = await assumir(chamado);
-                    if (atualizado) aposMudar(atualizado);
-                  }}
-                >
-                  <Hand className="size-4.5" aria-hidden />
-                  Passar para mim
-                </Botao>
-              )}
-              <PainelVisita chamado={chamado} aoMudar={aposMudar} />
-            </div>
-          )}
-          {ehCliente && (
-            <div className="mt-5 empty:hidden">
-              <PainelVisita chamado={chamado} aoMudar={aposMudar} />
-              {avaliavel && (
+        )}
+      </section>
+
+      <div
+        className={clsx(
+          "mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_21rem]",
+          temDestaque && "lg:grid-rows-[auto_1fr]",
+        )}
+      >
+        {temDestaque && (
+          <div className="min-w-0 lg:col-start-2">
+            {visita && <PainelVisita chamado={chamado} aoMudar={aposMudar} />}
+            {ehCliente && avaliavel && (
+              <div className="rounded-2xl bg-fundo p-4">
                 <PosAtendimento
                   // Resolvido de novo depois de reabrir: a avaliação começa do zero.
                   key={avaliavel.reabrir_ate}
@@ -158,66 +184,74 @@ export function FichaChamado({
                     aposMudar(atualizado);
                   }}
                 />
-              )}
-            </div>
-          )}
-        </section>
-
-        {/* Com o atendimento iniciado, o relato vira a primeira mensagem da conversa. */}
-        <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          {temConversa ? (
-            <Conversa
-              chamado={chamado}
-              abrirPronta={acabouDeAssumir}
-              aoFechar={() => {
-                void carregar();
-                void recarregar();
-              }}
-            />
-          ) : (
-            <section className="rounded-2xl border border-linha p-5 sm:p-6">
-              <h2 className="font-bold">{ehCliente ? "O que você relatou" : "O que o cliente relatou"}</h2>
-              <p className="mt-2 max-w-[68ch] text-[1rem] leading-relaxed whitespace-pre-wrap text-texto-2 wrap-anywhere">
-                {chamado.descricao}
-              </p>
-            </section>
-          )}
-        </div>
-
-        <div className="space-y-6 lg:col-start-2">
-          <dl className="space-y-5">
-            <div>
-              <dt className="text-nota text-suave">Motivo</dt>
-              <dd className="mt-1">
-                <span className="font-semibold">{categoria.rotulo}</span>
-                {!ehCliente && chamado.status !== "resolvido" && (
-                  <span className="block text-texto-2">{categoria.dica}</span>
-                )}
-              </dd>
-            </div>
-            {!ehCliente && <Prazo chamado={chamado} resolvidoEm={resolvidoEm} agora={agora} />}
-            {!ehCliente && avaliavel?.nota && (
-              <div>
-                <dt className="text-nota text-suave">Nota do cliente</dt>
-                <dd>
-                  <Avaliado nota={avaliavel.nota} comentario={avaliavel.comentario_nota} />
-                </dd>
               </div>
             )}
-            <div>
-              <dt className="text-nota text-suave">Cliente</dt>
-              <dd className="mt-1.5 font-semibold">
-                <Pessoa usuario={chamado.cliente} className="max-w-full" />
-              </dd>
-              {!ehCliente && detalhe && <Contato cliente={detalhe.cliente} />}
-            </div>
-            <div>
-              <dt className="text-nota text-suave">Técnico responsável</dt>
-              <dd className="mt-1.5 font-semibold">
-                <Pessoa usuario={chamado.tecnico} vazio="Ninguém ainda" className="max-w-full" />
-              </dd>
-            </div>
-          </dl>
+          </div>
+        )}
+
+        {/* Com o atendimento iniciado, o relato vira a primeira mensagem da conversa. */}
+        <div className={clsx("min-w-0 lg:col-start-1 lg:row-start-1", temDestaque && "lg:row-span-2")}>
+          {/* Se a ficha for mais alta, a conversa acompanha a rolagem da página. */}
+          <div className="lg:sticky lg:top-4">
+            {temConversa ? (
+              <Conversa
+                chamado={chamado}
+                abrirPronta={acabouDeAssumir}
+                aoFechar={() => {
+                  void carregar();
+                  void recarregar();
+                }}
+              />
+            ) : (
+              <section className="rounded-2xl border border-linha">
+                <h2 className="border-b border-linha px-4 py-3 font-bold sm:px-5">
+                  {ehCliente ? "O que você relatou" : "O que o cliente relatou"}
+                </h2>
+                <p className="max-w-[68ch] p-4 text-[1rem] leading-relaxed whitespace-pre-wrap text-texto-2 wrap-anywhere sm:p-5">
+                  {chamado.descricao}
+                </p>
+              </section>
+            )}
+          </div>
+        </div>
+
+        {/* A ficha: uma superfície só, com um assunto por bloco. */}
+        <div className="min-w-0 divide-y divide-linha self-start rounded-2xl border border-linha lg:col-start-2">
+          {ehCliente ? (
+            <Bloco titulo="Técnico responsável">
+              <Pessoa usuario={chamado.tecnico} tamanho="md" vazio="Ninguém ainda" className="max-w-full font-semibold" />
+            </Bloco>
+          ) : (
+            <Bloco titulo="Cliente">
+              <Pessoa usuario={chamado.cliente} tamanho="md" className="max-w-full font-semibold" />
+              {detalhe && <Contato cliente={detalhe.cliente} />}
+            </Bloco>
+          )}
+
+          <Bloco titulo="Detalhes">
+            <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-2.5">
+              <Linha rotulo="Motivo">{CATEGORIA[chamado.categoria].rotulo}</Linha>
+              {!ehCliente && (
+                <>
+                  <Linha rotulo="Prazo">
+                    {formatarData(chamado.prazo)}
+                    {chamado.status === "resolvido" && resolvidoEm && (
+                      <span className="block font-normal text-texto-2">
+                        {Date.parse(resolvidoEm) <= Date.parse(chamado.prazo) ? "Resolvido no prazo" : "Resolvido depois do prazo"}
+                      </span>
+                    )}
+                  </Linha>
+                  <Linha rotulo="Técnico">{chamado.tecnico?.nome ?? <span className="text-suave">Ninguém ainda</span>}</Linha>
+                  {avaliavel?.nota && (
+                    <Linha rotulo="Nota">
+                      <Avaliado nota={avaliavel.nota} comentario={avaliavel.comentario_nota} />
+                    </Linha>
+                  )}
+                </>
+              )}
+            </dl>
+          </Bloco>
+
           {!!detalhe?.ordens.length && <Ordens chamadoId={id} ordens={detalhe.ordens} />}
           <Historico historico={historico} />
         </div>
@@ -226,34 +260,47 @@ export function FichaChamado({
   );
 }
 
-/** Só para a equipe: até quando resolver e, no fim, se deu tempo. */
-function Prazo({ chamado, resolvidoEm, agora }: { chamado: Chamado; resolvidoEm?: string; agora: number | null }) {
-  const situacao = situacaoDoPrazo(chamado, agora);
-  let resultado: string | null = null;
-  if (chamado.status === "resolvido" && resolvidoEm) {
-    resultado = Date.parse(resolvidoEm) <= Date.parse(chamado.prazo) ? "Resolvido no prazo" : "Resolvido depois do prazo";
-  }
+/** Um assunto da ficha. */
+function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <div>
-      <dt className="text-nota text-suave">Prazo</dt>
-      <dd className="mt-1">
-        <span className="font-semibold">{formatarData(chamado.prazo)}</span>
-        {situacao && (
-          <span className={clsx("block first-letter:uppercase", COR_PRAZO[situacao.nivel], situacao.nivel !== "em_dia" && "font-semibold")}>
-            {situacao.texto}
-          </span>
-        )}
-        {resultado && <span className="block text-texto-2">{resultado}</span>}
-      </dd>
-    </div>
+    <section className="p-4 sm:p-5">
+      <h2 className="mb-3 font-bold">{titulo}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <>
+      <dt className="text-suave">{rotulo}</dt>
+      <dd className="font-semibold wrap-anywhere">{children}</dd>
+    </>
+  );
+}
+
+/** Quanto falta para o prazo, só para a equipe. Ganha cor de fundo quando já venceu. */
+function EtiquetaPrazo({ chamado, agora }: { chamado: Chamado; agora: number | null }) {
+  const prazo = situacaoDoPrazo(chamado, agora);
+  if (!prazo) return null;
+  return (
+    <span
+      className={clsx(
+        "inline-flex h-7 items-center gap-1.5 font-semibold whitespace-nowrap",
+        COR_PRAZO[prazo.nivel],
+        prazo.nivel === "vencido" && "rounded-md bg-perigo-tinta px-2",
+      )}
+    >
+      <Clock className="size-3.5" aria-hidden />
+      <span className="first-letter:uppercase">{prazo.texto}</span>
+    </span>
   );
 }
 
 function Ordens({ chamadoId, ordens }: { chamadoId: number; ordens: OrdemResumo[] }) {
   return (
-    <section>
-      <h2 className="font-bold">{ordens.length === 1 ? "Ordem de serviço" : "Ordens de serviço"}</h2>
-      <ul className="mt-2 space-y-2">
+    <Bloco titulo={ordens.length === 1 ? "Ordem de serviço" : "Ordens de serviço"}>
+      <ul className="space-y-2">
         {ordens.map((o) => (
           <li key={o.id}>
             <Link
@@ -272,7 +319,7 @@ function Ordens({ chamadoId, ordens }: { chamadoId: number; ordens: OrdemResumo[
           </li>
         ))}
       </ul>
-    </section>
+    </Bloco>
   );
 }
 
@@ -280,13 +327,13 @@ function Ordens({ chamadoId, ordens }: { chamadoId: number; ordens: OrdemResumo[
 function Contato({ cliente }: { cliente: ClienteDoChamado }) {
   const { telefone, endereco, plano } = cliente;
   if (!telefone && !endereco && !plano) {
-    return <dd className="mt-1.5 text-suave">Ainda não informou telefone nem endereço.</dd>;
+    return <p className="mt-3 text-suave">Ainda não informou telefone nem endereço.</p>;
   }
   const icone = "mt-0.5 size-4 shrink-0 text-suave";
   return (
     <>
       {telefone && (
-        <dd className="mt-1">
+        <div className="mt-2">
           <a
             href={`tel:+55${telefone}`}
             className="-mx-2 inline-flex min-h-10 items-center gap-2 rounded-lg px-2 font-semibold text-ligacao hover:bg-hover"
@@ -295,25 +342,25 @@ function Contato({ cliente }: { cliente: ClienteDoChamado }) {
             <span className="sr-only">Ligar para </span>
             {formatarTelefone(telefone)}
           </a>
-        </dd>
+        </div>
       )}
       {endereco && (
-        <dd className="mt-1 flex gap-2 text-texto-2 wrap-anywhere">
+        <div className="mt-1 flex gap-2 text-texto-2 wrap-anywhere">
           <MapPin className={icone} aria-hidden />
           <span>
             <span className="sr-only">Endereço: </span>
             {endereco}
           </span>
-        </dd>
+        </div>
       )}
       {plano && (
-        <dd className="mt-2 flex gap-2 text-texto-2 wrap-anywhere">
+        <div className="mt-2 flex gap-2 text-texto-2 wrap-anywhere">
           <Router className={icone} aria-hidden />
           <span>
             <span className="sr-only">Plano: </span>
             {plano}
           </span>
-        </dd>
+        </div>
       )}
     </>
   );
@@ -328,42 +375,47 @@ const MUDANCA: Record<StatusChamado, string> = {
 /** Histórico gravado no banco: quem mudou o status, para qual e quando. */
 function Historico({ historico }: { historico: ChamadoDetalhe["historico"] | null }) {
   return (
-    <section className="border-t border-linha pt-6">
-      <h2 className="font-bold">Histórico</h2>
+    <Bloco titulo="Histórico">
       {historico === null ? (
-        <Skeleton className="mt-3 h-5 w-64" />
+        <Skeleton className="h-5 w-48" />
       ) : (
-        <ol className="mt-3 space-y-2.5">
-          {historico.map((h) => (
-            <li key={h.id} className="flex flex-wrap gap-x-4 sm:flex-nowrap lg:flex-wrap">
-              <time dateTime={h.criado_em} className="w-32 shrink-0 text-suave tabular-nums">
-                {formatarData(h.criado_em)}
-              </time>
-              <span className="min-w-0 text-texto-2">
-                <span className="font-semibold text-texto" title={h.usuario.nome}>
-                  {primeiroNome(h.usuario.nome)}
-                </span>{" "}
-                {h.status_anterior === null ? "abriu o chamado" : MUDANCA[h.status_novo]}
-              </span>
-            </li>
-          ))}
+        <ol>
+          {historico.map((h, i) => {
+            const ultimo = i === historico.length - 1;
+            return (
+              <li key={h.id} className={clsx("relative pl-6", !ultimo && "pb-4")}>
+                {!ultimo && <span aria-hidden className="absolute top-3 -bottom-1.5 left-[4.5px] w-px bg-trilho" />}
+                <span
+                  aria-hidden
+                  className={clsx("absolute top-1.5 left-0 size-2.5 rounded-full", ultimo ? "bg-destaque" : "bg-trilho")}
+                />
+                <p className="text-texto-2">
+                  <span className="font-semibold text-texto" title={h.usuario.nome}>
+                    {primeiroNome(h.usuario.nome)}
+                  </span>{" "}
+                  {h.status_anterior === null ? "abriu o chamado" : MUDANCA[h.status_novo]}
+                </p>
+                <time dateTime={h.criado_em} className="block text-nota text-suave tabular-nums">
+                  {formatarData(h.criado_em)}
+                </time>
+              </li>
+            );
+          })}
         </ol>
       )}
-    </section>
+    </Bloco>
   );
 }
 
 export function FichaSkeleton() {
   return (
-    <div className="space-y-8" aria-hidden>
-      <div className="space-y-3">
-        <Skeleton className="h-5 w-56" />
-        <Skeleton className="h-8 w-3/4" />
-      </div>
-      <Skeleton className="h-44 w-full rounded-2xl" />
-      <div className="space-y-2">
-        <Skeleton className="h-5 w-full" />
-        <Skeleton className="h-5 w-4/5" />
+    <div aria-hidden>
+      <Skeleton className="h-5 w-56" />
+      <Skeleton className="mt-3 h-8 w-2/5" />
+      <Skeleton className="mt-6 h-20 w-full rounded-2xl" />
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <Skeleton className="h-96 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-2xl" />
       </div>
     </div>
   );

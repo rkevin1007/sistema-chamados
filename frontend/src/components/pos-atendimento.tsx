@@ -42,7 +42,7 @@ function Avaliacao({ chamado, aoMudar }: Props) {
         <div className="flex items-center justify-between gap-3">
           <p className="font-semibold">Sua nota</p>
           <Botao variante="fantasma" tamanho="sm" onClick={() => setEditando(true)}>
-            Mudar
+            Mudar nota
           </Botao>
         </div>
         <Avaliado nota={nota} comentario={comentario} />
@@ -71,12 +71,12 @@ function Avaliacao({ chamado, aoMudar }: Props) {
         <legend className="font-semibold">
           {chamado.tecnico ? `Como foi o atendimento com ${primeiroNome(chamado.tecnico.nome)}?` : "Como foi o atendimento?"}
         </legend>
-        <div className="mt-2 -ml-1.5 flex">
+        <div className="mt-2 -mx-1.5 flex">
           {[1, 2, 3, 4, 5].map((n) => (
             <label
               key={n}
               title={LEGENDA[n]}
-              className="flex size-11 cursor-pointer items-center justify-center rounded-lg hover:bg-hover has-focus-visible:outline-2 has-focus-visible:outline-ligacao"
+              className="flex h-11 max-w-11 flex-1 cursor-pointer items-center justify-center rounded-lg hover:bg-hover has-focus-visible:outline-2 has-focus-visible:outline-ligacao"
             >
               <input type="radio" name="nota" checked={nota === n} onChange={() => setNota(n)} className="sr-only" />
               <span className="sr-only">
