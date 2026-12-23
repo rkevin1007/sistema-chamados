@@ -47,16 +47,16 @@ function Linha({ chamado, href }: { chamado: Chamado; href: string }) {
         href={href}
         className={clsx(
           "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 px-5 py-3.5 transition-colors -outline-offset-2 hover:bg-hover",
-          souCliente ? "md:grid-cols-[auto_minmax(0,1fr)_12rem_auto]" : "md:grid-cols-[auto_minmax(0,1fr)_12rem_12rem_auto]",
+          souCliente ? "md:grid-cols-[auto_minmax(0,1fr)_12rem_auto]" : "xl:grid-cols-[auto_minmax(0,1fr)_12rem_12rem_auto]",
           destaque === chamado.id && "animate-brilho",
         )}
       >
         <CircleCheck className="size-5 text-sucesso" aria-hidden />
         <span className="min-w-0">
-          <span className="flex items-center gap-2">
-            <span className="truncate font-semibold">{chamado.titulo}</span>
+          <span className="flex items-baseline gap-2">
+            <span className="line-clamp-2 font-semibold wrap-anywhere">{chamado.titulo}</span>
             {chamado.nota ? (
-              <span className="flex shrink-0 items-center gap-1 text-nota font-semibold text-ligacao">
+              <span className="flex shrink-0 items-center gap-1 self-center text-nota font-semibold text-ligacao">
                 <Star className="size-3.5 fill-current" aria-hidden />
                 <span className="sr-only">Nota </span>
                 {chamado.nota}
@@ -65,13 +65,13 @@ function Linha({ chamado, href }: { chamado: Chamado; href: string }) {
               souCliente && <span className="shrink-0 text-nota font-semibold text-ligacao">Dar nota</span>
             )}
           </span>
-          <span className="block truncate text-nota text-suave">
+          <span className="mt-0.5 block text-nota text-suave">
             {codigo(chamado.id)}, {CATEGORIA[chamado.categoria].rotulo.toLowerCase()}
-            <span className="md:hidden">, {souCliente ? tecnico : chamado.cliente.nome}</span>
+            <span className={souCliente ? "md:hidden" : "xl:hidden"}>, {souCliente ? tecnico : chamado.cliente.nome}</span>
           </span>
         </span>
-        {!souCliente && <Coluna rotulo="Cliente" valor={chamado.cliente.nome} />}
-        <Coluna rotulo="Técnico" valor={tecnico} />
+        {!souCliente && <Coluna rotulo="Cliente" valor={chamado.cliente.nome} className="max-xl:hidden" />}
+        <Coluna rotulo="Técnico" valor={tecnico} className={souCliente ? "max-md:hidden" : "max-xl:hidden"} />
         <time dateTime={chamado.atualizado_em} className="text-suave tabular-nums">
           {formatarHora(chamado.atualizado_em)}
         </time>
@@ -80,9 +80,9 @@ function Linha({ chamado, href }: { chamado: Chamado; href: string }) {
   );
 }
 
-function Coluna({ rotulo, valor }: { rotulo: string; valor: string }) {
+function Coluna({ rotulo, valor, className }: { rotulo: string; valor: string; className: string }) {
   return (
-    <span className="min-w-0 text-nota max-md:hidden">
+    <span className={clsx("min-w-0 text-nota", className)}>
       <span className="block text-suave">{rotulo}</span>
       <span className="block truncate font-medium">{valor}</span>
     </span>

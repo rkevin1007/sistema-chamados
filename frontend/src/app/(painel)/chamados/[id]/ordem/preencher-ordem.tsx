@@ -130,7 +130,7 @@ function Formulario({ chamado, voltar }: { chamado: Chamado; voltar: string }) {
   }
 
   return (
-    <Pagina className="max-w-3xl! lg:mx-0">
+    <Pagina className="max-w-3xl!">
       <Link href={voltar} className="-ml-2 inline-flex h-10 items-center gap-2 rounded-lg px-2 font-semibold text-ligacao hover:bg-hover">
         <ArrowLeft className="size-4.5" aria-hidden />
         {codigo(chamado.id)}

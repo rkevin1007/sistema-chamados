@@ -53,7 +53,8 @@ export function Janela({
         children
       ) : (
         <div className="p-5 sm:p-6">
-          <div className="mb-5 flex items-center justify-between gap-4">
+          {/* O título e o botão de fechar continuam à vista quando a janela rola. */}
+          <div className="sticky top-0 z-10 -mx-5 -mt-5 mb-2 flex items-center justify-between gap-4 bg-folha px-5 pt-5 pb-3 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
             <h2 className="text-sub font-bold">{titulo}</h2>
             <button
               type="button"

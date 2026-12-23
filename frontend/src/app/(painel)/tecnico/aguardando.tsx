@@ -6,7 +6,7 @@ import { useState } from "react";
 import { CartaoChamado, GradeCartoes } from "@/components/cartao-chamado";
 import { IconePrioridade } from "@/components/icones";
 import { Botao } from "@/components/ui";
-import { Grupo, TelaChamados } from "@/components/tela-chamados";
+import { Grupo, Grupos, TelaChamados } from "@/components/tela-chamados";
 import type { Chamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
 import { ETAPAS, etapaDe, linkDaEtapa } from "@/lib/etapas";
@@ -29,7 +29,7 @@ export function Aguardando() {
       }}
     >
       {(chamados) => (
-        <div className="space-y-9">
+        <Grupos>
           {ORDEM_PRIORIDADE.map((p) => {
             const doGrupo = chamados.filter((c) => c.prioridade === p).sort(ordenarPorUrgencia);
             if (doGrupo.length === 0) return null;
@@ -56,7 +56,7 @@ export function Aguardando() {
               </Grupo>
             );
           })}
-        </div>
+        </Grupos>
       )}
     </TelaChamados>
   );

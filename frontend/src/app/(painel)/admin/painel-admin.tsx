@@ -96,7 +96,7 @@ export function PainelAdmin() {
   const reabertos = Math.max(0, dados.por_status.aberto - dados.sem_tecnico);
 
   return (
-    <Pagina className="max-w-[92rem]!">
+    <Pagina className="max-w-none!">
       <CabecalhoPagina titulo={resumo(dados)} descricao="Situação de agora. Os números se atualizam sozinhos." />
 
       <ul className="mt-7 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
@@ -231,6 +231,13 @@ function Numero({
   );
 }
 
+/** \u00AD só vira hífen quando a palavra não cabe: no celular pequeno, "Aguar-dando". */
+const COLUNA: Record<StatusChamado, string> = {
+  aberto: "Aguar\u00ADdando",
+  em_andamento: "Em atendi\u00ADmento",
+  resolvido: "Resol\u00ADvido",
+};
+
 /**
  * Prioridade × situação, com os totais. Quanto mais chamados, mais forte o azul.
  * Cada número abre a lista já filtrada.
@@ -244,7 +251,7 @@ function Mapa({ dados }: { dados: Indicadores }) {
   return (
     <section className="min-w-0 rounded-2xl bg-folha p-5 sm:p-6">
       <h2 className="text-sub font-bold">Prioridade e situação</h2>
-      <p className="mt-0.5 text-suave">Clique em um número para ver esses chamados.</p>
+      <p className="mt-0.5 text-suave">Escolha um número para ver esses chamados.</p>
       <table className="mt-4 w-full table-fixed border-separate border-spacing-0.5">
         <thead className="text-nota text-suave">
           <tr>
@@ -252,8 +259,8 @@ function Mapa({ dados }: { dados: Indicadores }) {
               <span className="sr-only">Prioridade</span>
             </th>
             {ORDEM_STATUS.map((s) => (
-              <th key={s} scope="col" className="px-1 pb-1.5 align-bottom font-semibold">
-                {STATUS[s].rotulo}
+              <th key={s} scope="col" className="pb-1.5 align-bottom font-semibold sm:px-1">
+                {COLUNA[s]}
               </th>
             ))}
             <th scope="col" className="w-[15%] pb-1.5 align-bottom font-semibold">
@@ -266,7 +273,9 @@ function Mapa({ dados }: { dados: Indicadores }) {
             <tr key={p}>
               <th scope="row" className="text-left font-semibold">
                 <span className="flex items-center gap-2">
-                  <IconePrioridade prioridade={p} decorativo />
+                  <span className="max-[26rem]:hidden">
+                    <IconePrioridade prioridade={p} decorativo />
+                  </span>
                   {PRIORIDADE[p].rotulo}
                 </span>
               </th>
@@ -331,13 +340,13 @@ function Equipe({ tecnicos }: { tecnicos: Indicadores["tecnicos"] }) {
                 <th scope="col" className="pb-1.5 text-left font-semibold">
                   Técnico
                 </th>
-                <th scope="col" className="w-20 pb-1.5 text-right font-semibold">
+                <th scope="col" className="w-17 pb-1.5 text-right font-semibold sm:w-20">
                   Atendendo
                 </th>
-                <th scope="col" className="w-24 pb-1.5 text-right font-semibold">
+                <th scope="col" className="w-19 pb-1.5 text-right font-semibold sm:w-24">
                   Resolvidos
                 </th>
-                <th scope="col" className="w-14 pb-1.5 text-right font-semibold">
+                <th scope="col" className="w-11 pb-1.5 text-right font-semibold sm:w-14">
                   Nota
                 </th>
               </tr>
@@ -347,8 +356,8 @@ function Equipe({ tecnicos }: { tecnicos: Indicadores["tecnicos"] }) {
                 <tr key={t.id} className="border-t border-linha">
                   <td className="max-w-0 py-2.5 pr-3">
                     <span className="flex items-center gap-2.5 font-semibold">
-                      <Avatar nome={t.nome} />
-                      <span className="truncate">{t.nome}</span>
+                      <Avatar nome={t.nome} className="bg-tinta text-ligacao max-sm:hidden" />
+                      <span className="line-clamp-2 wrap-anywhere">{t.nome}</span>
                     </span>
                   </td>
                   <td className="text-right font-semibold tabular-nums">{t.em_andamento}</td>

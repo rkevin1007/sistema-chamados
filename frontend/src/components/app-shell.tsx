@@ -115,7 +115,7 @@ function Estrutura({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Celular: marca em cima e navegação ao alcance do polegar, embaixo */}
-      <header className="sobre-azul sticky top-0 z-30 flex h-14 items-center bg-barra pr-1.5 pl-4 lg:hidden print:hidden">
+      <header className="sobre-azul sticky top-0 z-30 flex h-14 items-center bg-barra pr-1.5 pl-4 baixa:static baixa:h-12 lg:hidden print:hidden">
         <Logo />
         <BotaoTema className="ml-auto" />
         <button
@@ -128,7 +128,7 @@ function Estrutura({ children }: { children: React.ReactNode }) {
         </button>
       </header>
 
-      <main id="conteudo" className="flex min-h-[calc(100dvh-3.5rem)] flex-col pb-20 lg:min-h-dvh lg:pb-0 lg:pl-64 print:p-0">
+      <main id="conteudo" className="flex min-h-[calc(100dvh-3.5rem)] flex-col pb-20 baixa:pb-14 lg:min-h-dvh lg:pb-0 lg:pl-64 print:p-0">
         <AvisoApi />
         {children}
       </main>
@@ -252,12 +252,12 @@ function MenuLateral() {
   const { abrirBusca } = useAcoes();
 
   return (
-    <div className="flex h-full flex-col py-5 text-white">
+    <div className="flex h-full flex-col py-5 text-white curta:py-4">
       <div className="px-5">
         <Logo />
       </div>
 
-      <div className="mt-7 space-y-2 px-3">
+      <div className="mt-7 space-y-2 px-3 curta:mt-4">
         {usuario?.perfil === "cliente" && (
           <Link
             href="/cliente/novo"
@@ -279,13 +279,13 @@ function MenuLateral() {
         </button>
       </div>
 
-      <nav aria-label="Principal" className="mt-6 flex flex-col gap-1 pl-3">
+      <nav aria-label="Principal" className="mt-5 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-1 pl-3 [scrollbar-width:none] curta:mt-2">
         <Suspense fallback={<LinksMenu ativo={null} />}>
           <ComRota>{(ativo) => <LinksMenu ativo={ativo} />}</ComRota>
         </Suspense>
       </nav>
 
-      <div className="mt-auto space-y-4 px-3">
+      <div className="space-y-4 px-3 pt-4 curta:space-y-2 curta:pt-2">
         <SeletorTema sobreAzul />
         {usuario && (
           <div className="flex items-center gap-1">
@@ -324,7 +324,7 @@ function AvisoNovas({ quantidade, className }: { quantidade: number; className: 
         className,
       )}
     >
-      <MessageCircle className="size-3" strokeWidth={3} aria-hidden />
+      <MessageCircle className="size-3 max-[30rem]:hidden" strokeWidth={3} aria-hidden />
       {quantidade}
       <span className="sr-only"> {quantidade === 1 ? "mensagem nova" : "mensagens novas"}</span>
     </span>
@@ -343,7 +343,7 @@ function LinksMenu({ ativo }: { ativo: string | null }) {
         href={href}
         aria-current={selecionado ? (ativo === href ? "page" : "true") : undefined}
         className={clsx(
-          "flex h-11 items-center gap-3 rounded-l-lg pr-4 pl-3 font-semibold transition-colors",
+          "flex h-11 shrink-0 items-center gap-3 rounded-l-lg pr-4 pl-3 font-semibold transition-colors -outline-offset-2 pointer-fine:curta:h-9.5",
           selecionado ? "bg-fundo text-texto" : "text-barra-suave hover:bg-barra-hover hover:text-white",
         )}
       >
@@ -366,7 +366,9 @@ function LinksMenu({ ativo }: { ativo: string | null }) {
 
 function classeCelular(selecionado: boolean) {
   return clsx(
-    "relative flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[0.75rem] font-semibold",
+    "relative flex h-16 flex-1 flex-col items-center justify-center gap-1 px-1 text-[0.75rem] font-semibold whitespace-nowrap",
+    // Em celular estreito, cada item ocupa o que o nome precisa, para nenhum ser cortado.
+    "max-[30rem]:min-w-13 max-[30rem]:flex-auto baixa:h-11 baixa:flex-auto baixa:flex-row baixa:gap-2",
     selecionado ? "text-ligacao" : "text-suave",
   );
 }
@@ -379,15 +381,15 @@ function LinksCelular({ ativo }: { ativo: string | null }) {
     <>
       {itens.map(({ curto, href, icone: Icone, contador, sentido, novas }) => (
         <Link key={href} href={href} aria-current={ativo === href ? "page" : undefined} className={classeCelular(aceso === href)}>
-          <span className="relative">
+          <span className="relative baixa:flex baixa:items-center baixa:gap-1">
             <Icone className="size-5.5" aria-hidden />
             {!!contador && !novas && (
-              <span className="absolute -top-1.5 left-3.5 min-w-4.5 rounded-full bg-destaque px-1 text-center text-[0.6875rem] leading-4.5 font-bold text-white tabular-nums">
+              <span className="absolute -top-1.5 left-3.5 baixa:static min-w-5 rounded-full bg-destaque px-1 text-center text-[0.75rem] leading-5 font-bold text-white tabular-nums">
                 {contador}
                 <span className="sr-only"> {sentido}</span>
               </span>
             )}
-            {!!novas && <AvisoNovas quantidade={novas} className="absolute -top-1.5 left-3 bg-alerta text-folha" />}
+            {!!novas && <AvisoNovas quantidade={novas} className="absolute -top-1.5 left-3 baixa:static bg-alerta text-folha" />}
           </span>
           {curto}
         </Link>

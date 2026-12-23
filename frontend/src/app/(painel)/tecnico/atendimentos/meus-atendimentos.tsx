@@ -4,7 +4,7 @@ import { MessagesSquare } from "lucide-react";
 import Link from "next/link";
 import { CartaoChamado, GradeCartoes } from "@/components/cartao-chamado";
 import { classesBotao } from "@/components/ui";
-import { Grupo, TelaChamados } from "@/components/tela-chamados";
+import { Grupo, Grupos, TelaChamados } from "@/components/tela-chamados";
 import type { Chamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
 import { ETAPAS, etapaDe, linkDaEtapa, vezDoTecnico } from "@/lib/etapas";
@@ -48,7 +48,7 @@ export function MeusAtendimentos() {
         const suaVez = abertos.filter(vezDoTecnico);
         const esperando = abertos.filter((c) => !vezDoTecnico(c));
         return (
-          <div className="space-y-9">
+          <Grupos>
             {reabertos.length > 0 && (
               <Grupo titulo="Reabertos" quantidade={reabertos.length} descricao="Voltaram para você. Inicie o atendimento de novo.">
                 {cartoes(reabertos, "Abrir chamado")}
@@ -64,7 +64,7 @@ export function MeusAtendimentos() {
                 {cartoes(esperando, "Abrir conversa", "conversa")}
               </Grupo>
             )}
-          </div>
+          </Grupos>
         );
       }}
     </TelaChamados>

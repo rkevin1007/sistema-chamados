@@ -3,7 +3,7 @@
 import { Users } from "lucide-react";
 import { CartaoChamado, GradeCartoes } from "@/components/cartao-chamado";
 import { Avatar } from "@/components/pessoa";
-import { Grupo, TelaChamados } from "@/components/tela-chamados";
+import { Grupo, Grupos, TelaChamados } from "@/components/tela-chamados";
 import type { UsuarioResumo } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
 import { ETAPAS, etapaDe, linkDaEtapa } from "@/lib/etapas";
@@ -30,7 +30,7 @@ export function ComAEquipe() {
         for (const c of chamados) if (c.tecnico) tecnicos.set(c.tecnico.id, c.tecnico);
         const emOrdem = [...tecnicos.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
         return (
-          <div className="space-y-9">
+          <Grupos>
             {emOrdem.map((t) => {
               const doTecnico = chamados.filter((c) => c.tecnico?.id === t.id).sort(ordenarPorUrgencia);
               return (
@@ -43,7 +43,7 @@ export function ComAEquipe() {
                 </Grupo>
               );
             })}
-          </div>
+          </Grupos>
         );
       }}
     </TelaChamados>

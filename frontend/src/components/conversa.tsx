@@ -152,7 +152,7 @@ export function Conversa({
             if (noFim.current) setTemNova(false);
           }}
           className={clsx(
-            "flex max-h-[min(30rem,40dvh)] flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-4 -outline-offset-2 sm:px-5",
+            "flex max-h-[min(30rem,40dvh)] md:max-h-[min(38rem,46dvh)] baixa:max-h-[58dvh] flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-4 -outline-offset-2 sm:px-5",
             aviso ? "lg:max-h-[max(18rem,calc(100dvh-29rem))]" : "lg:max-h-none",
           )}
         >
@@ -276,11 +276,11 @@ function Foto({ endereco, largura, altura, de }: { endereco: string; largura: nu
   return (
     <>
       <button type="button" onClick={() => setAberta(true)} title="Ampliar foto" className="block -outline-offset-4">
-        {imagem("18rem", "")}
+        {imagem("min(18rem, 45dvh)", "")}
       </button>
       {aberta && (
         <Janela titulo={`Foto enviada por ${de}`} aoFechar={() => setAberta(false)} className="max-w-5xl">
-          {imagem("70dvh", "mx-auto rounded-lg")}
+          {imagem("calc(88dvh - 7rem)", "mx-auto rounded-lg")}
         </Janela>
       )}
     </>

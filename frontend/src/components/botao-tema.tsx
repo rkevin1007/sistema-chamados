@@ -47,7 +47,7 @@ export function SeletorTema({ sobreAzul = false }: { sobreAzul?: boolean }) {
             aria-pressed={ativo}
             onClick={() => definirTema(valor)}
             className={clsx(
-              "flex h-9 items-center justify-center gap-2 rounded-md text-nota font-semibold transition-colors",
+              "flex h-9 pointer-coarse:h-10 items-center justify-center gap-2 rounded-md text-nota font-semibold transition-colors",
               sobreAzul
                 ? ativo
                   ? "bg-barra-hover text-white"

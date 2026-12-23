@@ -224,7 +224,7 @@ function Excluir({ resposta, aoFechar, aoExcluir }: { resposta: RespostaPronta; 
         <Botao variante="fantasma" onClick={aoFechar}>
           Cancelar
         </Botao>
-        <Botao onClick={() => void excluir()} carregando={enviando}>
+        <Botao variante="perigo" onClick={() => void excluir()} carregando={enviando}>
           Excluir
         </Botao>
       </div>

@@ -150,7 +150,7 @@ function Tabela({
     try {
       await exportarCsv(filtros);
     } catch {
-      notificar({ tipo: "erro", titulo: "Não foi possível exportar", descricao: "Tente de novo em instantes." });
+      notificar({ tipo: "erro", titulo: "Não foi possível baixar a planilha", descricao: "Tente de novo em instantes." });
     } finally {
       setExportando(false);
     }
@@ -159,14 +159,14 @@ function Tabela({
   const filtrando = status !== "todos" || prioridade !== "todas" || buscaAtrasada !== "";
 
   return (
-    <Pagina className="max-w-[92rem]!">
+    <Pagina className="max-w-none!">
       <CabecalhoPagina
         titulo="Todos os chamados"
-        descricao="Pesquise em todo o histórico e exporte o resultado para o Excel."
+        descricao="Pesquise em todo o histórico e baixe o resultado para abrir no Excel."
         acoes={
           <Botao variante="secundario" carregando={exportando} disabled={!resultado?.total} onClick={() => void exportar()}>
             {!exportando && <Download className="size-4.5" aria-hidden />}
-            Exportar CSV
+            Baixar planilha
           </Botao>
         }
       />
@@ -254,16 +254,16 @@ function Tabela({
                   <th scope="col" className="py-3 pr-3 pl-5 font-semibold">
                     Chamado
                   </th>
-                  <th scope="col" className="w-40 px-3 py-3 font-semibold max-xl:hidden 2xl:w-52">
+                  <th scope="col" className="w-48 px-3 py-3 font-semibold max-2xl:hidden">
                     Cliente
                   </th>
-                  <th scope="col" className="w-32 px-3 py-3 font-semibold max-lg:hidden xl:w-40 2xl:w-52">
+                  <th scope="col" className="w-32 px-3 py-3 font-semibold max-lg:hidden xl:w-40 2xl:w-48">
                     Técnico
                   </th>
-                  <th scope="col" className="w-40 px-3 py-3 font-semibold">
+                  <th scope="col" className="w-39 px-3 py-3 font-semibold">
                     Situação
                   </th>
-                  <th scope="col" className="w-28 px-3 py-3 font-semibold xl:w-32">
+                  <th scope="col" className="w-25 px-3 py-3 font-semibold">
                     Prioridade
                   </th>
                   <th scope="col" className="w-40 py-3 pr-5 pl-3 font-semibold max-xl:hidden">
@@ -286,19 +286,19 @@ function Tabela({
                           <Link
                             href={`/chamados/${c.id}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="block truncate font-semibold"
+                            className="line-clamp-2 font-semibold wrap-anywhere"
                           >
                             {c.titulo}
                           </Link>
-                          <span className="block truncate text-nota text-suave">
-                            {codigo(c.id)}, <span className="xl:hidden">{c.cliente.nome}</span>
-                            <span className="max-xl:hidden">{CATEGORIA[c.categoria].rotulo.toLowerCase()}</span>
+                          <span className="block text-nota text-suave">
+                            {codigo(c.id)}, <span className="2xl:hidden">{c.cliente.nome}</span>
+                            <span className="max-2xl:hidden">{CATEGORIA[c.categoria].rotulo.toLowerCase()}</span>
                           </span>
                         </div>
                       </div>
                     </td>
-                    <td className="max-w-0 truncate px-3 py-3 max-xl:hidden">{c.cliente.nome}</td>
-                    <td className="max-w-0 truncate px-3 py-3 max-lg:hidden">
+                    <td className="max-w-0 px-3 py-3 wrap-anywhere max-2xl:hidden">{c.cliente.nome}</td>
+                    <td className="max-w-0 px-3 py-3 wrap-anywhere max-lg:hidden">
                       {c.tecnico?.nome ?? <span className="text-suave">Sem técnico</span>}
                     </td>
                     <td className="px-3 py-3">

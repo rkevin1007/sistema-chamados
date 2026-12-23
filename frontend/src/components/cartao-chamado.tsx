@@ -69,8 +69,8 @@ export function CartaoChamado({
           <Icone className="size-5" />
         </span>
         <div className="min-w-0 flex-1 text-nota leading-tight">
-          <p className="truncate font-semibold text-texto-2">{CATEGORIA[chamado.categoria].rotulo}</p>
-          <p className="mt-0.5 truncate text-suave">
+          <p className="font-semibold text-texto-2">{CATEGORIA[chamado.categoria].rotulo}</p>
+          <p className="mt-0.5 text-suave">
             {codigo(chamado.id)},{" "}
             {prazo && prazo.nivel !== "em_dia" ? (
               <span className={clsx("font-semibold", COR_PRAZO[prazo.nivel])}>{prazo.texto}</span>

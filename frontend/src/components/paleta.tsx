@@ -198,13 +198,16 @@ export function Paleta({ aoFechar }: { aoFechar: () => void }) {
                 )}
               >
                 <span className="flex w-5 shrink-0 justify-center text-suave">{item.icone}</span>
-                <span className="min-w-0 flex-1 truncate font-medium">{item.rotulo}</span>
-                {item.detalhe &&
-                  (item.detalhe.length === 1 ? (
-                    <Tecla>{item.detalhe}</Tecla>
-                  ) : (
-                    <span className="shrink-0 text-nota text-suave">{item.detalhe}</span>
-                  ))}
+                {/* No celular, o detalhe desce para o título caber. */}
+                <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+                  <span className="line-clamp-2 min-w-0 flex-1 font-medium wrap-anywhere">{item.rotulo}</span>
+                  {item.detalhe &&
+                    (item.detalhe.length === 1 ? (
+                      <Tecla>{item.detalhe}</Tecla>
+                    ) : (
+                      <span className="shrink-0 text-nota text-suave">{item.detalhe}</span>
+                    ))}
+                </span>
               </button>
             </div>
           );

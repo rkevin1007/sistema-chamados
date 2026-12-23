@@ -83,9 +83,9 @@ export function FormLogin() {
       </form>
 
       <p className="mt-5 text-suave">Esqueceu a senha? Peça uma nova ao administrador.</p>
-      <p className="mt-1.5 text-suave">
+      <p className="text-suave">
         Ainda não tem conta?{" "}
-        <Link href="/cadastro" className="font-semibold text-ligacao underline underline-offset-4">
+        <Link href="/cadastro" className="inline-block py-2.5 font-semibold text-ligacao underline underline-offset-4">
           Criar conta de cliente
         </Link>
       </p>
@@ -93,7 +93,7 @@ export function FormLogin() {
       {MOSTRAR_DEMO && (
         <section className="mt-9 border-t border-linha pt-7">
           <h2 className="font-bold">Só quer conhecer?</h2>
-          <p className="mt-0.5 text-suave">Entre com um clique em uma conta de demonstração.</p>
+          <p className="mt-0.5 text-suave">Entre direto em uma conta de demonstração.</p>
           <ul className="mt-3 divide-y divide-linha overflow-hidden rounded-2xl bg-folha">
             {CONTAS_DEMO.map(({ perfil, email: emailDemo, icone: Icone }) => (
               <li key={perfil}>

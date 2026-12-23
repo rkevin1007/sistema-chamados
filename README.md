@@ -64,7 +64,7 @@ O cliente vê **Meus chamados** (separados entre "confirme a visita", "sua vez d
 
 O administrador começa pela **Visão geral** (os números do dia, os prazos, a nota dos clientes, quem precisa de um técnico e a carga da equipe) e também tem **Visitas** (a agenda da equipe toda), **Todos os chamados**, **Usuários** e **Respostas prontas**.
 
-O site também tem busca rápida (`Ctrl K`), filtros, exportação para CSV, tema claro e escuro e versão para celular.
+O site também tem busca rápida (`Ctrl K`), filtros, planilha para abrir no Excel, tema claro e escuro e versão para celular.
 
 ## Como rodar
 
@@ -389,7 +389,7 @@ npm run lint
 npm run test:telas      # gera o site e usa um Chrome de verdade para testar as telas
 ```
 
-Os testes de tela sobem uma API e um site só para eles, com banco temporário. Um cliente, um técnico e um admin usam o sistema em janelas separadas: abrem chamado, conversam, mandam foto, combinam visita, assinam a ordem de serviço, dão nota e recuperam a senha. Também conferem se tudo cabe na tela do celular.
+Os testes de tela sobem uma API e um site só para eles, com banco temporário. Um cliente, um técnico e um admin usam o sistema em janelas separadas: abrem chamado, conversam, mandam foto, combinam visita, assinam a ordem de serviço, dão nota e recuperam a senha. Também abrem todas as telas em oito tamanhos, do celular pequeno ao monitor grande, e conferem se tudo cabe e se os botões têm tamanho para o dedo.
 
 Os testes da API cobrem login, senhas, permissões de cada perfil, criação e busca de chamados, transições de status, conversa, fotos, visitas, ordens de serviço, prazos, avaliação, limites e indicadores. Eles nunca usam o banco do `.env`. O GitHub Actions está configurado para rodar tudo a cada push, com os testes da API num MySQL de verdade.
 

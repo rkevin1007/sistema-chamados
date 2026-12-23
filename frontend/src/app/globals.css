@@ -3,6 +3,11 @@
 /* O modo escuro liga quando o <html> tem a classe "dark". */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Celular deitado: pouca altura, então as barras encolhem. Ex.: baixa:h-11 */
+@custom-variant baixa (@media (max-height: 30rem) and (width < 64rem));
+/* Computador com janela baixa: o menu lateral fica mais junto. */
+@custom-variant curta (@media (max-height: 44rem));
+
 /* ---------------------------------------------------------------------------
    Paleta: azul + branco, com modo claro e escuro.
    Use nas classes do Tailwind: bg-fundo, bg-folha, border-linha, text-texto,
@@ -128,7 +133,7 @@
   --text-corpo--line-height: 1.5;
   --text-sub: 1.125rem;
   --text-sub--line-height: 1.35;
-  --text-titulo: 1.75rem;
+  --text-titulo: clamp(1.5rem, 1.3rem + 1vw, 1.75rem); /* um pouco menor no celular */
   --text-titulo--line-height: 1.2;
 
   --ease-saida: cubic-bezier(0.23, 1, 0.32, 1);
@@ -139,6 +144,18 @@
 @keyframes brilho {
   from {
     background-color: var(--tinta);
+  }
+}
+
+/* Monitores muito largos: tudo cresce junto (medidas em rem), em vez de sobrar tela vazia. */
+@media screen and (min-width: 140rem) {
+  html {
+    font-size: 125%;
+  }
+}
+@media screen and (min-width: 200rem) {
+  html {
+    font-size: 150%;
   }
 }
 

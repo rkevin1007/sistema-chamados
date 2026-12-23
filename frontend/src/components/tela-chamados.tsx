@@ -1,5 +1,6 @@
 "use client";
 
+import clsx from "clsx";
 import { SearchX, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { Chamado } from "@/lib/api";
@@ -40,7 +41,7 @@ export function TelaChamados({
   );
 
   return (
-    <Pagina className="max-w-[92rem]!">
+    <Pagina className="max-w-none!">
       <CabecalhoPagina
         titulo={titulo}
         descricao={descricao}
@@ -86,6 +87,11 @@ export function TelaChamados({
   );
 }
 
+/** Grupos com um cartão só ficam lado a lado, quando há espaço; os maiores ocupam a linha toda. */
+export function Grupos({ children }: { children: React.ReactNode }) {
+  return <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-x-4 gap-y-9">{children}</div>;
+}
+
 /** Um grupo de cartões com título, quantidade e uma frase que explica o grupo. */
 export function Grupo({
   icone,
@@ -101,13 +107,13 @@ export function Grupo({
   children: React.ReactNode;
 }) {
   return (
-    <section>
+    <section className={clsx("flex min-w-0 flex-col", quantidade > 1 && "col-span-full")}>
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-0.5">
         {icone}
         <h2 className="text-sub font-bold">
           {titulo} <span className="ml-1 font-semibold text-suave tabular-nums">{quantidade}</span>
         </h2>
-        {descricao && <p className="text-suave">{descricao}</p>}
+        {descricao && <p className={clsx("text-suave", quantidade === 1 && "basis-full")}>{descricao}</p>}
       </div>
       {children}
     </section>
