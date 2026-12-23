@@ -110,6 +110,8 @@ def confirmar(sessao: Session, cliente: Usuario, chamado_id: int, endereco: str)
 
     visita.situacao = SituacaoVisita.confirmada
     visita.endereco = endereco
+    if cliente.endereco is None:
+        cliente.endereco = endereco  # na próxima visita já vem preenchido
     _dizer(sessao, chamado, cliente, f"Visita confirmada: {quando(visita)}.")
     sessao.commit()
     return buscar_chamado(sessao, cliente, chamado_id)

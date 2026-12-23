@@ -31,7 +31,7 @@ def listar_usuarios(
 
 @router.post("", response_model=UsuarioResposta, status_code=status.HTTP_201_CREATED)
 def criar_usuario(dados: UsuarioCriar, sessao: SessaoDep, _: AdminDep):
-    return servico.criar_usuario(sessao, dados.nome, dados.email, dados.senha, dados.perfil)
+    return servico.cadastrar(sessao, dados, dados.perfil)
 
 
 @router.get("/{usuario_id}", response_model=UsuarioResposta)
@@ -41,7 +41,7 @@ def buscar_usuario(usuario_id: int, sessao: SessaoDep, _: AdminDep):
 
 @router.patch("/{usuario_id}", response_model=UsuarioResposta)
 def atualizar_usuario(usuario_id: int, dados: UsuarioAtualizar, sessao: SessaoDep, admin: AdminDep):
-    """Muda nome, perfil ou ativa/desativa. Usuário desativado perde o acesso na hora."""
+    """Muda o cadastro, o perfil ou ativa/desativa. Usuário desativado perde o acesso na hora."""
     return servico.atualizar_usuario(sessao, admin, usuario_id, dados)
 
 

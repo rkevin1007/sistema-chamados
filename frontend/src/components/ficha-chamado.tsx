@@ -1,11 +1,11 @@
 "use client";
 
 import clsx from "clsx";
-import { FileSearch, Hand } from "lucide-react";
+import { FileSearch, Hand, MapPin, Phone, Router } from "lucide-react";
 import { useCallback, useState } from "react";
-import { api, ApiError, type Chamado, type ChamadoDetalhe, type StatusChamado } from "@/lib/api";
+import { api, ApiError, type Chamado, type ChamadoDetalhe, type ClienteDoChamado, type StatusChamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
-import { CATEGORIA, codigo, formatarData, ORDEM_STATUS, tempoDecorrido } from "@/lib/format";
+import { CATEGORIA, codigo, formatarData, formatarTelefone, ORDEM_STATUS, tempoDecorrido } from "@/lib/format";
 import { useAgora, useAtualizacaoAutomatica } from "@/lib/hooks";
 import { primeiroNome } from "@/lib/perfil";
 import { podeRedistribuir, situacao } from "@/lib/regras";
@@ -181,6 +181,7 @@ export function FichaChamado({
               <dd className="mt-1.5 font-semibold">
                 <Pessoa usuario={chamado.cliente} className="max-w-full" />
               </dd>
+              {!ehCliente && detalhe && <Contato cliente={detalhe.cliente} />}
             </div>
             <div>
               <dt className="text-nota text-suave">Técnico responsável</dt>
@@ -193,6 +194,49 @@ export function FichaChamado({
         </div>
       </div>
     </article>
+  );
+}
+
+/** Como falar com o cliente e aonde ir. No celular, tocar no telefone já liga. */
+function Contato({ cliente }: { cliente: ClienteDoChamado }) {
+  const { telefone, endereco, plano } = cliente;
+  if (!telefone && !endereco && !plano) {
+    return <dd className="mt-1.5 text-suave">Ainda não informou telefone nem endereço.</dd>;
+  }
+  const icone = "mt-0.5 size-4 shrink-0 text-suave";
+  return (
+    <>
+      {telefone && (
+        <dd className="mt-1">
+          <a
+            href={`tel:+55${telefone}`}
+            className="-mx-2 inline-flex min-h-10 items-center gap-2 rounded-lg px-2 font-semibold text-ligacao hover:bg-hover"
+          >
+            <Phone className="size-4 shrink-0" aria-hidden />
+            <span className="sr-only">Ligar para </span>
+            {formatarTelefone(telefone)}
+          </a>
+        </dd>
+      )}
+      {endereco && (
+        <dd className="mt-1 flex gap-2 text-texto-2 wrap-anywhere">
+          <MapPin className={icone} aria-hidden />
+          <span>
+            <span className="sr-only">Endereço: </span>
+            {endereco}
+          </span>
+        </dd>
+      )}
+      {plano && (
+        <dd className="mt-2 flex gap-2 text-texto-2 wrap-anywhere">
+          <Router className={icone} aria-hidden />
+          <span>
+            <span className="sr-only">Plano: </span>
+            {plano}
+          </span>
+        </dd>
+      )}
+    </>
   );
 }
 

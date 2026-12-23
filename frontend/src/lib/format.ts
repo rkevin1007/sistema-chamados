@@ -67,6 +67,14 @@ export function codigo(id: number) {
   return `CH-${id}`;
 }
 
+/** "11987654321" vira "(11) 98765-4321". Serve também enquanto a pessoa digita. */
+export function formatarTelefone(texto: string) {
+  const n = texto.replace(/\D/g, "").slice(0, 11);
+  if (n.length <= 2) return n;
+  const meio = n.length === 11 ? 7 : 6;
+  return `(${n.slice(0, 2)}) ${n.slice(2, meio)}${n.length > meio ? `-${n.slice(meio)}` : ""}`;
+}
+
 const formatoData = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "short",

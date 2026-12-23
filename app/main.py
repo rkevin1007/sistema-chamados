@@ -54,7 +54,8 @@ def tratar_validacao(_: Request, erro: RequestValidationError) -> JSONResponse:
     erros = [
         {
             "campo": ".".join(str(parte) for parte in e["loc"] if parte not in ("body", "query")),
-            "mensagem": e["msg"],
+            # O Pydantic põe "Value error, " antes das mensagens escritas por nós.
+            "mensagem": e["msg"].removeprefix("Value error, "),
         }
         for e in erro.errors()
     ]

@@ -5,7 +5,7 @@ import { CalendarCheck, CalendarClock, CalendarPlus, MapPin } from "lucide-react
 import { useState } from "react";
 import { api, ApiError, type Chamado, type Periodo } from "@/lib/api";
 import { primeiroNome } from "@/lib/perfil";
-import { useUsuario } from "@/lib/sessao";
+import { useSessao, useUsuario } from "@/lib/sessao";
 import { diaDaVisita, escreverDia, jaPassou, lerDia, PERIODO, somarDias, visitaAtiva } from "@/lib/visita";
 import { Janela } from "./janela";
 import { useToast } from "./toast";
@@ -255,14 +255,20 @@ function Resumo({ chamado }: { chamado: Chamado }) {
 
 function JanelaConfirmar({ chamado, aoFechar, aoConcluir }: PropsJanela) {
   const { enviando, erro, enviar } = useEnvio(aoConcluir);
-  const [endereco, setEndereco] = useState("");
+  const { usuario, recarregar } = useSessao();
+  const salvo = usuario?.endereco ?? "";
+  const [endereco, setEndereco] = useState(salvo);
   return (
     <Janela titulo="Confirmar visita" aoFechar={aoFechar} className="max-w-md">
       <form
         className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
-          void enviar(() => api.confirmarVisita(chamado.id, endereco.trim()));
+          void enviar(async () => {
+            const confirmado = await api.confirmarVisita(chamado.id, endereco.trim());
+            if (!salvo) void recarregar(); // o primeiro endereço fica guardado na conta
+            return confirmado;
+          });
         }}
       >
         <Resumo chamado={chamado} />
@@ -280,7 +286,9 @@ function JanelaConfirmar({ chamado, aoFechar, aoConcluir }: PropsJanela) {
             placeholder="Rua, número, complemento e bairro"
             className={clsx(classeCampo, "h-auto! resize-none py-2.5")}
           />
-          <span className="mt-1.5 block text-nota text-suave">Só você e a equipe do provedor veem este endereço.</span>
+          <span className="mt-1.5 block text-nota text-suave">
+            {salvo ? "É o endereço da sua conta. Mude aqui se a visita for em outro lugar." : "Só você e a equipe do provedor veem este endereço."}
+          </span>
         </label>
         {erro && <ErroFormulario>{erro}</ErroFormulario>}
         <Rodape aoFechar={aoFechar} enviando={enviando}>

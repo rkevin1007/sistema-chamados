@@ -5,8 +5,8 @@ import { abrirChamado, chamar, clienteNovo, CONTAS, entrar } from "./base";
 
 const TELAS = {
   cliente: ["/cliente", "/cliente/novo", "/cliente/novo?tipo=sem_internet", "/cliente/resolvidos", "/conta"],
-  tecnico: ["/tecnico", "/tecnico/atendimentos", "/tecnico/visitas", "/tecnico/equipe", "/tecnico/resolvidos"],
-  admin: ["/admin", "/admin/chamados", "/admin/usuarios"],
+  tecnico: ["/tecnico", "/tecnico/atendimentos", "/tecnico/visitas", "/tecnico/equipe", "/tecnico/resolvidos", "/chamados/8"],
+  admin: ["/admin", "/admin/chamados", "/admin/usuarios", "/chamados/1"],
 };
 
 for (const [perfil, telas] of Object.entries(TELAS)) {

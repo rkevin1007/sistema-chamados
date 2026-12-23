@@ -1,8 +1,9 @@
 "use client";
 
 import clsx from "clsx";
-import { Check, Copy, House, KeyRound, SearchX, ShieldCheck, UserPlus, Users, Wrench, type LucideIcon } from "lucide-react";
+import { Check, Copy, House, KeyRound, Pencil, SearchX, ShieldCheck, UserPlus, Users, Wrench, type LucideIcon } from "lucide-react";
 import { useCallback, useState } from "react";
+import { CampoEndereco, CampoTelefone } from "@/components/campos-contato";
 import { CampoSenha } from "@/components/campo-senha";
 import { CampoBusca } from "@/components/filtros";
 import { Janela } from "@/components/janela";
@@ -23,7 +24,7 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { api, ApiError, type Pagina as PaginaApi, type Perfil, type Usuario } from "@/lib/api";
-import { formatarDiaCurto } from "@/lib/format";
+import { formatarDiaCurto, formatarTelefone } from "@/lib/format";
 import { useAtrasado, useCarregar } from "@/lib/hooks";
 import { PERFIS } from "@/lib/perfil";
 import { useUsuario } from "@/lib/sessao";
@@ -44,6 +45,7 @@ export function GestaoUsuarios() {
   const [busca, setBusca] = useState("");
   const [pagina, setPagina] = useState(1);
   const [criando, setCriando] = useState(false);
+  const [editando, setEditando] = useState<Usuario | null>(null);
   const [semSenha, setSemSenha] = useState<Usuario | null>(null);
   const buscaAtrasada = useAtrasado(busca.trim());
 
@@ -164,6 +166,7 @@ export function GestaoUsuarios() {
                   souEu={u.id === eu?.id}
                   aoMudar={() => void definirAtivo(u, !u.ativo)}
                   aoPedirSenha={() => setSemSenha(u)}
+                  aoEditar={() => setEditando(u)}
                 />
               ))}
             </ul>
@@ -181,6 +184,17 @@ export function GestaoUsuarios() {
         )}
       </div>
 
+      {editando && (
+        <EditarUsuario
+          usuario={editando}
+          aoFechar={() => setEditando(null)}
+          aoSalvar={(salvo) => {
+            setEditando(null);
+            trocarNaLista(salvo);
+            notificar({ tipo: "sucesso", titulo: `Cadastro de ${salvo.nome} atualizado` });
+          }}
+        />
+      )}
       {semSenha && <SenhaProvisoria usuario={semSenha} aoFechar={() => setSemSenha(null)} />}
       {criando && (
         <NovoUsuario
@@ -196,6 +210,8 @@ export function GestaoUsuarios() {
   );
 }
 
+const classeIcone =
+  "flex size-10 items-center justify-center rounded-lg text-suave transition-colors hover:bg-hover hover:text-texto";
 const ICONE_PERFIL: Record<Perfil, LucideIcon> = { cliente: House, tecnico: Wrench, admin: ShieldCheck };
 
 /** Uma pessoa: quem é, o que faz no sistema e se pode entrar. */
@@ -204,11 +220,13 @@ function CartaoUsuario({
   souEu,
   aoMudar,
   aoPedirSenha,
+  aoEditar,
 }: {
   usuario: Usuario;
   souEu: boolean;
   aoMudar: () => void;
   aoPedirSenha: () => void;
+  aoEditar: () => void;
 }) {
   const Icone = ICONE_PERFIL[usuario.perfil];
   return (
@@ -223,22 +241,36 @@ function CartaoUsuario({
             {usuario.email}
           </p>
         </div>
-        {!souEu && (
+        <div className="-mr-1.5 flex shrink-0 self-start">
           <button
             type="button"
-            onClick={aoPedirSenha}
-            aria-label={`Gerar senha provisória para ${usuario.nome}`}
-            title="Gerar senha provisória"
-            className="-mr-1.5 flex size-10 shrink-0 items-center justify-center self-start rounded-lg text-suave hover:bg-hover hover:text-texto"
+            onClick={aoEditar}
+            aria-label={`Editar cadastro de ${usuario.nome}`}
+            title="Editar cadastro"
+            className={classeIcone}
           >
-            <KeyRound className="size-4.5" />
+            <Pencil className="size-4.5" />
           </button>
-        )}
+          {!souEu && (
+            <button
+              type="button"
+              onClick={aoPedirSenha}
+              aria-label={`Gerar senha provisória para ${usuario.nome}`}
+              title="Gerar senha provisória"
+              className={classeIcone}
+            >
+              <KeyRound className="size-4.5" />
+            </button>
+          )}
+        </div>
       </div>
       <p className="mt-4 flex items-center gap-2 text-nota text-suave">
         <Icone className="size-4 text-ligacao" aria-hidden />
         <span className="font-semibold text-texto-2">{PERFIS[usuario.perfil].rotulo}</span>
         desde {formatarDiaCurto(usuario.criado_em)}
+      </p>
+      <p className="mt-1.5 mb-1 truncate text-nota text-suave">
+        {[usuario.telefone && formatarTelefone(usuario.telefone), usuario.plano].filter(Boolean).join(", ") || "Sem telefone no cadastro"}
       </p>
       <div className="mt-3 flex min-h-11 items-center border-t border-linha pt-2">
         {souEu ? (
@@ -250,6 +282,81 @@ function CartaoUsuario({
         )}
       </div>
     </li>
+  );
+}
+
+function EditarUsuario({
+  usuario,
+  aoFechar,
+  aoSalvar,
+}: {
+  usuario: Usuario;
+  aoFechar: () => void;
+  aoSalvar: (u: Usuario) => void;
+}) {
+  const [nome, setNome] = useState(usuario.nome);
+  const [telefone, setTelefone] = useState(usuario.telefone ?? "");
+  const [endereco, setEndereco] = useState(usuario.endereco ?? "");
+  const [plano, setPlano] = useState(usuario.plano ?? "");
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const ehCliente = usuario.perfil === "cliente";
+
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault();
+    setEnviando(true);
+    setErro(null);
+    try {
+      const contato = { nome: nome.trim(), telefone };
+      aoSalvar(
+        await api.atualizarUsuario(
+          usuario.id,
+          ehCliente ? { ...contato, endereco: endereco.trim(), plano: plano.trim() } : contato,
+        ),
+      );
+    } catch (err) {
+      setErro(err instanceof ApiError ? err.message : "Não foi possível salvar. Tente de novo.");
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Janela titulo="Editar cadastro" aoFechar={aoFechar} className="max-w-md">
+      <form onSubmit={enviar} className="space-y-5">
+        <label className="block">
+          <span className="mb-1.5 block font-semibold">Nome completo</span>
+          <input data-foco required minLength={3} maxLength={100} value={nome} onChange={(e) => setNome(e.target.value)} className={classeCampo} />
+        </label>
+        <CampoTelefone valor={telefone} aoMudar={setTelefone} opcional />
+        {ehCliente && (
+          <>
+            <CampoEndereco valor={endereco} aoMudar={setEndereco} opcional />
+            <label className="block">
+              <span className="mb-1.5 block font-semibold">
+                Plano contratado <span className="font-normal text-suave">(opcional)</span>
+              </span>
+              <input
+                minLength={2}
+                maxLength={60}
+                value={plano}
+                onChange={(e) => setPlano(e.target.value)}
+                placeholder="Ex.: Fibra 500 mega"
+                className={classeCampo}
+              />
+            </label>
+          </>
+        )}
+        {erro && <ErroFormulario>{erro}</ErroFormulario>}
+        <div className="flex justify-end gap-2 pt-1">
+          <Botao variante="fantasma" onClick={aoFechar}>
+            Cancelar
+          </Botao>
+          <Botao type="submit" carregando={enviando}>
+            Salvar
+          </Botao>
+        </div>
+      </form>
+    </Janela>
   );
 }
 

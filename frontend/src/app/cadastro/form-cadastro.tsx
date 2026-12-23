@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CampoEndereco, CampoTelefone } from "@/components/campos-contato";
 import { CampoSenha } from "@/components/campo-senha";
 import { Botao, classeCampo, ErroFormulario } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -12,6 +13,8 @@ export function FormCadastro() {
   const router = useRouter();
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
+  const [telefone, setTelefone] = useState("");
+  const [endereco, setEndereco] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -23,7 +26,7 @@ export function FormCadastro() {
     setEnviando(true);
     setErro(null);
     try {
-      await api.registrar({ nome: nome.trim(), email: email.trim(), senha });
+      await api.registrar({ nome: nome.trim(), email: email.trim(), telefone, endereco: endereco.trim(), senha });
       router.replace("/cliente");
       router.refresh();
     } catch (err) {
@@ -46,6 +49,8 @@ export function FormCadastro() {
           <span className="mb-1.5 block font-semibold">Email</span>
           <input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={classeCampo} />
         </label>
+        <CampoTelefone valor={telefone} aoMudar={setTelefone} opcional />
+        <CampoEndereco valor={endereco} aoMudar={setEndereco} opcional />
         <CampoSenha
           rotulo="Senha"
           required

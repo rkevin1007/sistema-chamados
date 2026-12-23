@@ -15,7 +15,18 @@ export interface UsuarioResumo {
   perfil: Perfil;
 }
 
-export interface Usuario extends UsuarioResumo {
+/** O dono do chamado com os dados de contato. Vem só ao abrir o chamado. */
+export interface ClienteDoChamado extends UsuarioResumo {
+  /** Só números, com DDD. Use formatarTelefone() para mostrar. */
+  telefone: string | null;
+  endereco: string | null;
+  plano: string | null;
+}
+
+/** O que cada pessoa muda na própria conta. */
+export type MeusDados = { nome: string; telefone: string; endereco: string };
+
+export interface Usuario extends ClienteDoChamado {
   email: string;
   ativo: boolean;
   /** Entrou com uma senha provisória e precisa criar a própria. */
@@ -73,6 +84,7 @@ export interface Historico {
 }
 
 export interface ChamadoDetalhe extends Chamado {
+  cliente: ClienteDoChamado;
   historico: Historico[];
 }
 
@@ -206,10 +218,11 @@ export const api = {
   // Sessão (rotas do Next que guardam o token no cookie httpOnly)
   login: (email: string, senha: string) =>
     requisicao<{ usuario: Usuario }>("/auth/login", json("POST", { email, senha })),
-  registrar: (dados: { nome: string; email: string; senha: string }) =>
+  registrar: (dados: MeusDados & { email: string; senha: string }) =>
     requisicao<{ usuario: Usuario }>("/auth/registrar", json("POST", dados)),
   sair: () => requisicao<{ ok: boolean }>("/auth/logout", json("POST")),
   eu: () => requisicao<Usuario>("/auth/me"),
+  atualizarMeusDados: (dados: Partial<MeusDados>) => requisicao<Usuario>("/auth/me", json("PATCH", dados)),
   trocarSenha: (senha_atual: string, nova_senha: string) =>
     requisicao<{ usuario: Usuario }>("/auth/senha", json("POST", { senha_atual, nova_senha })),
 
@@ -252,7 +265,7 @@ export const api = {
     requisicao<Pagina<Usuario>>(`/usuarios${montarQuery(filtros)}`),
   criarUsuario: (dados: { nome: string; email: string; senha: string; perfil: Perfil }) =>
     requisicao<Usuario>("/usuarios", json("POST", dados)),
-  atualizarUsuario: (id: number, dados: Partial<Pick<Usuario, "nome" | "perfil" | "ativo">>) =>
+  atualizarUsuario: (id: number, dados: Partial<MeusDados & { plano: string; perfil: Perfil; ativo: boolean }>) =>
     requisicao<Usuario>(`/usuarios/${id}`, json("PATCH", dados)),
   /** Gera uma senha provisória. É a única vez que ela aparece. */
   gerarSenha: (id: number) => requisicao<{ senha: string }>(`/usuarios/${id}/senha`, json("POST")),

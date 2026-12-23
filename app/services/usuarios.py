@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.erros import Conflito, NaoAutenticado, NaoEncontrado, SemPermissao
 from app.core.seguranca import HASH_FALSO, gerar_hash_senha, verificar_senha
 from app.models import Perfil, Usuario
-from app.schemas.usuario import UsuarioAtualizar
+from app.schemas.usuario import MeusDados, RegistrarCliente, UsuarioAtualizar
 from app.services import limites
 
 
@@ -14,15 +14,25 @@ def normalizar_email(email: str) -> str:
     return email.strip().lower()
 
 
-def criar_usuario(sessao: Session, nome: str, email: str, senha: str, perfil: Perfil) -> Usuario:
+def criar_usuario(
+    sessao: Session, nome: str, email: str, senha: str, perfil: Perfil, **contato: str | None
+) -> Usuario:
     email = normalizar_email(email)
     if sessao.scalar(select(Usuario.id).where(Usuario.email == email)):
         raise Conflito("Já existe uma conta com este email")
-    usuario = Usuario(nome=nome, email=email, senha_hash=gerar_hash_senha(senha), perfil=perfil)
+    usuario = Usuario(
+        nome=nome, email=email, senha_hash=gerar_hash_senha(senha), perfil=perfil, **contato
+    )
     sessao.add(usuario)
     sessao.commit()
     sessao.refresh(usuario)
     return usuario
+
+
+def cadastrar(sessao: Session, dados: RegistrarCliente, perfil: Perfil) -> Usuario:
+    """Cria a conta com os dados de contato que vieram no formulário."""
+    contato = dados.model_dump(exclude={"nome", "email", "senha", "perfil"})
+    return criar_usuario(sessao, dados.nome, dados.email, dados.senha, perfil, **contato)
 
 
 def autenticar(sessao: Session, email: str, senha: str) -> Usuario:
@@ -76,7 +86,7 @@ def atualizar_usuario(
     sessao: Session, admin: Usuario, usuario_id: int, dados: UsuarioAtualizar
 ) -> Usuario:
     usuario = buscar_usuario(sessao, usuario_id)
-    mudancas = dados.model_dump(exclude_unset=True, exclude_none=True)
+    mudancas = dados.model_dump(exclude_unset=True)
 
     # Impede o admin de se trancar para fora do sistema.
     if usuario.id == admin.id and (
@@ -84,6 +94,14 @@ def atualizar_usuario(
     ):
         raise Conflito("Você não pode desativar nem rebaixar a própria conta")
 
+    return _gravar(sessao, usuario, mudancas)
+
+
+def atualizar_meus_dados(sessao: Session, usuario: Usuario, dados: MeusDados) -> Usuario:
+    return _gravar(sessao, usuario, dados.model_dump(exclude_unset=True))
+
+
+def _gravar(sessao: Session, usuario: Usuario, mudancas: dict) -> Usuario:
     for campo, valor in mudancas.items():
         setattr(usuario, campo, valor)
     sessao.commit()

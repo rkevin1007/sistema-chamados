@@ -6,7 +6,6 @@ import {
   CircleCheckBig,
   CircleUserRound,
   Hourglass,
-  KeyRound,
   Inbox,
   LayoutDashboard,
   LogOut,
@@ -290,7 +289,7 @@ function MenuLateral() {
           <div className="flex items-center gap-1">
             <Link
               href="/conta"
-              title="Sua conta e senha"
+              title="Seus dados e senha"
               className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1.5 pl-2 leading-tight transition-colors hover:bg-barra-hover"
             >
               <Avatar nome={usuario.nome} className="bg-white/15 text-white" />
@@ -433,8 +432,8 @@ function JanelaConta({ aoFechar }: { aoFechar: () => void }) {
       <div className="mt-6 space-y-3">
         <SeletorTema />
         <Link href="/conta" onClick={aoFechar} className={clsx(classesBotao("secundario", "lg"), "w-full")}>
-          <KeyRound className="size-4.5" aria-hidden />
-          Trocar senha
+          <CircleUserRound className="size-4.5" aria-hidden />
+          Meus dados e senha
         </Link>
         <Botao
           variante="secundario"

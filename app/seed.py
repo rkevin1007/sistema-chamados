@@ -37,6 +37,13 @@ from app.services import fotos, visitas
 
 SENHA_DEMO = "demo12345"
 
+# email -> telefone, endereço e plano
+CONTATOS = {
+    "cliente@demo.com": ("11987650001", "Rua das Flores, 120, casa 2, Centro", "Fibra 500 mega"),
+    "joao@demo.com": ("11987650002", "Rua das Acácias, 45, Jardim América", "Fibra 300 mega"),
+    "tecnico@demo.com": ("11987650003", None, None),
+}
+
 USUARIOS = [
     ("Ana Ribeiro", "admin@demo.com", Perfil.admin),
     ("Carlos Lima", "tecnico@demo.com", Perfil.tecnico),
@@ -212,6 +219,7 @@ def popular(sessao: Session) -> None:
     usuarios = {}
     for nome, email, perfil in USUARIOS:
         usuario = Usuario(nome=nome, email=email, senha_hash=hash_demo, perfil=perfil)
+        usuario.telefone, usuario.endereco, usuario.plano = CONTATOS.get(email, (None,) * 3)
         sessao.add(usuario)
         usuarios[email] = usuario
     sessao.flush()  # gera os ids dos usuários
