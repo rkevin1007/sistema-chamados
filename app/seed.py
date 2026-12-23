@@ -30,6 +30,7 @@ from app.models import (
     Perfil,
     Periodo,
     Prioridade,
+    RespostaPronta,
     SituacaoVisita,
     StatusChamado,
     Usuario,
@@ -215,6 +216,36 @@ NOTAS = {
 }
 
 
+# As mesmas da migração 0014: aqui, para o --limpar e para os testes de tela.
+RESPOSTAS = [
+    (
+        "Primeiro contato",
+        "Oi, {cliente}! Aqui é {tecnico}, do suporte. Vou cuidar do seu chamado. "
+        "O problema está acontecendo agora?",
+    ),
+    (
+        "Reiniciar o roteador",
+        "{cliente}, tire o roteador da tomada, espere 30 segundos e ligue de novo. "
+        "As luzes voltam em uns 3 minutos. Me conte se funcionou.",
+    ),
+    (
+        "Pedir foto das luzes",
+        "Consegue me mandar uma foto da frente do roteador, com as luzes aparecendo? "
+        "É só tocar no ícone de foto, ao lado do campo de mensagem.",
+    ),
+    (
+        "Testar a velocidade pelo cabo",
+        "Ligue o computador no roteador com um cabo, desconecte os outros aparelhos do Wi-Fi "
+        "e faça um teste de velocidade. Depois me diga quanto deu.",
+    ),
+    (
+        "Confirmar que resolveu",
+        "Está tudo funcionando por aí, {cliente}? Se estiver, vou marcar o chamado como "
+        "resolvido. Se o problema voltar, você pode reabrir por aqui.",
+    ),
+]
+
+
 def desenhar_roteador() -> bytes:
     """Uma "foto" de exemplo: roteador com a luz de internet vermelha."""
     imagem = Image.new("RGB", (1200, 800), "#c9b79c")
@@ -249,6 +280,7 @@ def desenhar_assinatura() -> bytes:
 
 def limpar(sessao: Session) -> None:
     for modelo in (
+        RespostaPronta,
         LeituraConversa,
         Foto,
         Mensagem,
@@ -272,6 +304,9 @@ def popular(sessao: Session) -> None:
         sessao.add(usuario)
         usuarios[email] = usuario
     sessao.flush()  # gera os ids dos usuários
+
+    if not sessao.scalar(select(RespostaPronta.id).limit(1)):
+        sessao.add_all(RespostaPronta(titulo=t, texto=x) for t, x in RESPOSTAS)
 
     agora = agora_utc()
     for email, categoria, titulo, descricao, prioridade, horas_atras, passos in CHAMADOS:

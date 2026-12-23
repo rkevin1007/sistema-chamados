@@ -12,6 +12,7 @@ from app.models.enums import (
 from app.models.foto import Foto
 from app.models.mensagem import LeituraConversa, Mensagem
 from app.models.ordem import FotoOrdem, OrdemServico
+from app.models.resposta import RespostaPronta
 from app.models.tentativa import Tentativa
 from app.models.usuario import Usuario
 from app.models.visita import Visita
@@ -28,6 +29,7 @@ __all__ = [
     "Perfil",
     "Periodo",
     "Prioridade",
+    "RespostaPronta",
     "SituacaoVisita",
     "StatusChamado",
     "Tentativa",

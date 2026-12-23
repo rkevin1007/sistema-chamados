@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import configuracoes
 from app.core.erros import ErroDeNegocio
-from app.routers import auth, chamados, indicadores, ordens, sistema, usuarios
+from app.routers import auth, chamados, indicadores, ordens, respostas, sistema, usuarios
 
 app = FastAPI(
     title=configuracoes.nome_app,
@@ -66,5 +66,6 @@ app.include_router(sistema.router)
 app.include_router(auth.router)
 app.include_router(chamados.router)
 app.include_router(ordens.router)
+app.include_router(respostas.router)
 app.include_router(usuarios.router)
 app.include_router(indicadores.router)

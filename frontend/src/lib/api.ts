@@ -148,6 +148,13 @@ export interface Indicadores {
   tecnicos: { id: number; nome: string; em_andamento: number; resolvidos: number; nota_media: number | null }[];
 }
 
+/** Texto que a equipe usa sempre. {cliente} e {tecnico} viram o primeiro nome de cada um. */
+export interface RespostaPronta {
+  id: number;
+  titulo: string;
+  texto: string;
+}
+
 export interface StatusApi {
   status: string;
   versao: string;
@@ -318,6 +325,12 @@ export const api = {
   buscarOrdem: (id: number, ordemId: number) => requisicao<Ordem>(`/chamados/${id}/ordens/${ordemId}`),
   enderecoAssinatura: (o: Ordem) => `/api/chamados/${o.chamado_id}/ordens/${o.id}/assinatura`,
   enderecoFotoOrdem: (o: Ordem, fotoId: number) => `/api/chamados/${o.chamado_id}/ordens/${o.id}/fotos/${fotoId}`,
+
+  // Respostas prontas: a equipe lê, o administrador muda
+  listarRespostas: () => requisicao<RespostaPronta[]>("/respostas"),
+  salvarResposta: ({ id, ...dados }: Omit<RespostaPronta, "id"> & { id?: number }) =>
+    requisicao<RespostaPronta>(id ? `/respostas/${id}` : "/respostas", { method: id ? "PUT" : "POST", body: JSON.stringify(dados) }),
+  excluirResposta: (id: number) => requisicao<void>(`/respostas/${id}`, { method: "DELETE" }),
 
   // Administração
   indicadores: () => requisicao<Indicadores>("/indicadores"),

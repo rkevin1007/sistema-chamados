@@ -11,6 +11,7 @@ import {
   LogOut,
   Menu,
   MessageCircle,
+  MessageSquareText,
   MessagesSquare,
   Plus,
   Search,
@@ -218,6 +219,7 @@ function useItensMenu(usuario: Usuario | null | undefined): ItemMenu[] {
       equipe,
       { rotulo: "Todos os chamados", curto: "Chamados", href: "/admin/chamados", icone: Table2 },
       { rotulo: "Usuários", curto: "Usuários", href: "/admin/usuarios", icone: UserCog, noMais: true },
+      { rotulo: "Respostas prontas", curto: "Respostas", href: "/admin/respostas", icone: MessageSquareText, noMais: true },
     ];
   }
   return [];

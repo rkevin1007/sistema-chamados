@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ArrowDown, ImagePlus, SendHorizontal, X } from "lucide-react";
+import { ArrowDown, ImagePlus, MessageSquareText, SendHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, ApiError, type Chamado, type Mensagem, type UsuarioResumo } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
@@ -11,6 +11,7 @@ import { primeiroNome } from "@/lib/perfil";
 import { conversaDe } from "@/lib/regras";
 import { useUsuario } from "@/lib/sessao";
 import { Janela } from "./janela";
+import { EscolherResposta, type NomesDaConversa } from "./respostas-prontas";
 import { Botao, classeCampo, Skeleton } from "./ui";
 
 const INTERVALO = 4_000;
@@ -176,6 +177,11 @@ export function Conversa({
         <Resposta
           chamadoId={chamado.id}
           destinatario={outro ? primeiroNome(outro.nome) : null}
+          nomes={
+            usuario && usuario.perfil !== "cliente"
+              ? { cliente: primeiroNome(chamado.cliente.nome), tecnico: primeiroNome(usuario.nome) }
+              : undefined
+          }
           aoEnviar={(m) => {
             noFim.current = true;
             acrescentar([m]);
@@ -268,11 +274,14 @@ function Foto({ endereco, largura, altura, de }: { endereco: string; largura: nu
 function Resposta({
   chamadoId,
   destinatario,
+  nomes,
   aoEnviar,
   aoRecusar,
 }: {
   chamadoId: number;
   destinatario: string | null;
+  /** Para a equipe: preenche as respostas prontas. O cliente não tem esse botão. */
+  nomes?: NomesDaConversa;
   aoEnviar: (m: Mensagem) => void;
   aoRecusar: () => void;
 }) {
@@ -280,6 +289,7 @@ function Resposta({
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [foto, setFoto] = useState<{ arquivo: File; previa: string } | null>(null);
+  const [escolhendo, setEscolhendo] = useState(false);
   const campo = useRef<HTMLTextAreaElement>(null);
   const seletor = useRef<HTMLInputElement>(null);
 
@@ -347,7 +357,8 @@ function Resposta({
           </button>
         </div>
       )}
-      <div className="flex items-end gap-2">
+      {/* Com os dois botões da equipe, no celular o campo ocupa a linha inteira e eles descem. */}
+      <div className={clsx("flex items-end gap-2", nomes && "max-sm:flex-wrap")}>
         <input
           ref={seletor}
           type="file"
@@ -369,6 +380,18 @@ function Resposta({
         >
           <ImagePlus className="size-5.5" />
         </button>
+        {nomes && (
+          <button
+            type="button"
+            onClick={() => setEscolhendo(true)}
+            disabled={enviando}
+            aria-label="Respostas prontas"
+            title="Respostas prontas"
+            className="-ml-1.5 flex size-11 shrink-0 items-center justify-center rounded-lg text-suave transition-colors hover:bg-hover hover:text-texto disabled:opacity-50"
+          >
+            <MessageSquareText className="size-5.5" />
+          </button>
+        )}
         <textarea
           ref={campo}
           rows={1}
@@ -392,13 +415,26 @@ function Resposta({
           }}
           aria-label={destinatario ? `Mensagem para ${destinatario}` : "Mensagem"}
           placeholder="Escreva sua mensagem"
-          className={clsx(classeCampo, "field-sizing-content h-auto! max-h-40 min-h-11 flex-1 resize-none py-2.5")}
+          className={clsx(classeCampo, "field-sizing-content h-auto! max-h-40 min-h-11 flex-1 resize-none py-2.5", nomes && "max-sm:order-first max-sm:basis-full")}
         />
-        <Botao type="submit" className="h-11 shrink-0" carregando={enviando} disabled={!texto.trim() && !foto}>
+        <Botao type="submit" className={clsx("h-11 shrink-0", nomes && "max-sm:ml-auto")} carregando={enviando} disabled={!texto.trim() && !foto}>
           {!enviando && <SendHorizontal className="size-4.5" aria-hidden />}
           <span className="max-sm:sr-only">Enviar</span>
         </Botao>
       </div>
+      {nomes && escolhendo && (
+        <EscolherResposta
+          nomes={nomes}
+          aoFechar={() => setEscolhendo(false)}
+          aoEscolher={(pronta) => {
+            // Só preenche o campo: quem decide a hora de enviar é o técnico.
+            setTexto((atual) => (atual.trim() ? `${atual.trimEnd()}\n${pronta}` : pronta).slice(0, LIMITE_TEXTO));
+            setEscolhendo(false);
+            // Depois que a janela fecha, porque ela devolve o foco para o botão.
+            setTimeout(() => campo.current?.focus());
+          }}
+        />
+      )}
     </form>
   );
 }
