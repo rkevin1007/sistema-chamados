@@ -10,6 +10,9 @@ RUN npm ci
 FROM node:24-alpine AS build
 WORKDIR /srv
 ENV NEXT_TELEMETRY_DISABLED=1
+# "1" mostra os botões das contas de demonstração no login. Fica gravado no build.
+ARG CONTAS_DEMO=0
+ENV NEXT_PUBLIC_CONTAS_DEMO=$CONTAS_DEMO
 COPY --from=dependencias /srv/node_modules ./node_modules
 COPY . .
 RUN npm run build

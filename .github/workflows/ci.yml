@@ -80,3 +80,44 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  telas:
+    name: Telas (Playwright no Chromium)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: pip install -r requirements.txt
+
+      - name: Instalar o front e o navegador
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      # A API sobe com um banco temporário (tests/servidor_telas.py).
+      - name: Testes de tela
+        working-directory: frontend
+        run: npm run test:telas
+
+      # Se algo falhar: baixe o relatório na página da execução e veja o passo a passo.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: relatorio-telas
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7

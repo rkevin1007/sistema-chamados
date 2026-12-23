@@ -1,139 +1,100 @@
 "use client";
 
-import clsx from "clsx";
-import { ChevronRight, Plus, Wifi } from "lucide-react";
-import Link from "next/link";
-import { useAcoes } from "@/components/app-shell";
-import { IconePrioridade, IconeStatus } from "@/components/icones";
-import { BarraPagina, Botao, EstadoVazio, ErroApi, EtapasMini, Skeleton, Tecla } from "@/components/ui";
+import { CartaoChamado, GradeCartoes } from "@/components/cartao-chamado";
+import { Grupo, TelaChamados } from "@/components/tela-chamados";
+import { CabecalhoPagina, Pagina } from "@/components/ui";
 import type { Chamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
-import { codigo, STATUS, tempoDecorrido } from "@/lib/format";
-import { useAgora } from "@/lib/hooks";
+import { TELAS_CLIENTE, vezDoCliente } from "@/lib/etapas";
 import { primeiroNome } from "@/lib/perfil";
 import { useUsuario } from "@/lib/sessao";
+import { temVisitaMarcada, visitaAtiva } from "@/lib/visita";
+import { EscolherMotivo } from "./problemas";
 
+/** Os chamados em aberto do cliente, separados por quem precisa agir agora. */
 export function MeusChamados() {
-  const { chamados, erro, carregando, recarregar, destaque } = useChamados();
+  const { chamados, destaque } = useChamados();
   const usuario = useUsuario();
-  const { abrirNovoChamado } = useAcoes();
 
-  // A API devolve só os chamados deste cliente: o filtro é feito no back-end.
-  const meus = [...(chamados ?? [])].sort((a, b) => b.id - a.id);
-  const emAberto = meus.filter((c) => c.status !== "resolvido");
-  const resolvidos = meus.filter((c) => c.status === "resolvido");
-
-  const botaoNovo = (
-    <Botao onClick={abrirNovoChamado}>
-      <Plus className="size-4" />
-      Novo chamado
-      <Tecla className="ml-0.5 border-white/20 bg-white/10 text-white/80">N</Tecla>
-    </Botao>
-  );
-
-  return (
-    <>
-      <BarraPagina trilha={<span className="font-medium text-texto">Meus chamados</span>} acoes={meus.length > 0 && botaoNovo} />
-
-      {erro && !chamados ? (
-        <ErroApi mensagem={erro.message} aoTentar={recarregar} />
-      ) : carregando ? (
-        <div className="space-y-2 p-6">
-          {[1, 2].map((n) => (
-            <Skeleton key={n} className="h-16 w-full" />
-          ))}
-        </div>
-      ) : meus.length === 0 ? (
-        <EstadoVazio
-          className="my-auto"
-          icone={Wifi}
-          titulo={`Tudo funcionando por aí${usuario ? `, ${primeiroNome(usuario.nome)}` : ""}?`}
-          descricao="Se a sua internet tiver algum problema, abra um chamado. Você acompanha cada etapa do atendimento por aqui."
-          acao={botaoNovo}
+  // Sem nada em aberto, a tela vira direto a pergunta: qual é o problema?
+  if (chamados && !chamados.some((c) => c.status !== "resolvido")) {
+    return (
+      <Pagina className="max-w-[92rem]!">
+        <CabecalhoPagina
+          titulo={`Tudo certo por aí${usuario ? `, ${primeiroNome(usuario.nome)}` : ""}?`}
+          descricao="Você não tem nenhum chamado em aberto. Se algo não estiver funcionando, escolha o motivo."
         />
-      ) : (
-        <div className="mx-auto w-full max-w-3xl space-y-8 px-4 py-8 sm:px-6">
-          <Secao titulo="Em atendimento" total={emAberto.length} vazio="Nenhum chamado em aberto.">
-            {emAberto.map((c) => (
-              <LinhaChamado key={c.id} chamado={c} destacado={destaque === c.id} />
-            ))}
-          </Secao>
-          {resolvidos.length > 0 && (
-            <Secao titulo="Resolvidos" total={resolvidos.length}>
-              {resolvidos.map((c) => (
-                <LinhaChamado key={c.id} chamado={c} destacado={destaque === c.id} />
-              ))}
-            </Secao>
-          )}
+        <div className="mt-7">
+          <EscolherMotivo />
         </div>
-      )}
-    </>
-  );
-}
+      </Pagina>
+    );
+  }
 
-function Secao({
-  titulo,
-  total,
-  vazio,
-  children,
-}: {
-  titulo: string;
-  total: number;
-  vazio?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section>
-      <h2 className="mb-2 flex items-center gap-2 px-1 text-xs font-medium text-suave">
-        {titulo}
-        <span className="text-apagado tabular-nums">{total}</span>
-      </h2>
-      {total === 0 ? (
-        <p className="rounded-xl border border-dashed border-linha px-4 py-6 text-center text-[13px] text-apagado">
-          {vazio}
-        </p>
-      ) : (
-        <div className="divide-y divide-linha overflow-hidden rounded-xl border border-linha bg-elevado/30">
-          {children}
-        </div>
-      )}
-    </section>
-  );
-}
+  function cartoes(lista: Chamado[], chamada: string, alvo = "") {
+    return (
+      <GradeCartoes>
+        {[...lista]
+          .sort((a, b) => b.id - a.id)
+          .map((c) => (
+            <CartaoChamado
+              key={c.id}
+              chamado={c}
+              href={`/chamados/${c.id}${alvo}`}
+              chamada={chamada}
+              destacado={destaque === c.id}
+            />
+          ))}
+      </GradeCartoes>
+    );
+  }
 
-function LinhaChamado({ chamado, destacado }: { chamado: Chamado; destacado: boolean }) {
-  const agora = useAgora();
   return (
-    <Link
-      href={`/chamados/${chamado.id}`}
-      className={clsx(
-        "group flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-hover/50",
-        destacado && "animate-brilho",
-      )}
+    <TelaChamados
+      titulo={TELAS_CLIENTE.abertos.rotulo}
+      filtro={(c) => c.status !== "resolvido"}
+      descricao="O que ainda está em aberto. Abra um cartão para conversar com o técnico."
+      comBusca={false}
+      vazio={null}
     >
-      <IconeStatus status={chamado.status} className="size-4" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-texto">{chamado.titulo}</p>
-        <p className="mt-0.5 flex items-center gap-2 text-xs text-suave">
-          <span className="font-mono">{codigo(chamado.id)}</span>
-          <span className="text-apagado">·</span>
-          <IconePrioridade prioridade={chamado.prioridade} className="size-3" />
-          <span>aberto {tempoDecorrido(chamado.criado_em, agora)}</span>
-          {chamado.tecnico && (
-            <>
-              <span className="text-apagado">·</span>
-              <span className="truncate max-sm:hidden">com {chamado.tecnico.nome}</span>
-            </>
-          )}
-        </p>
-      </div>
-      <div className="hidden flex-col items-end gap-1.5 sm:flex">
-        <span className={clsx("text-xs font-medium", STATUS[chamado.status].cor)}>
-          {STATUS[chamado.status].rotulo}
-        </span>
-        <EtapasMini status={chamado.status} />
-      </div>
-      <ChevronRight className="size-4 text-apagado transition group-hover:translate-x-0.5 group-hover:text-suave" />
-    </Link>
+      {(abertos) => {
+        const suaVez = abertos.filter(vezDoCliente);
+        const propostas = suaVez.filter((c) => visitaAtiva(c)?.situacao === "proposta");
+        const responder = suaVez.filter((c) => !propostas.includes(c));
+        const doTecnico = abertos.filter((c) => c.status === "em_andamento" && !vezDoCliente(c));
+        const comVisita = doTecnico.filter(temVisitaMarcada);
+        const comTecnico = doTecnico.filter((c) => !comVisita.includes(c));
+        const naFila = abertos.filter((c) => c.status === "aberto");
+        return (
+          <div className="space-y-9">
+            {propostas.length > 0 && (
+              <Grupo titulo="Confirme a visita" quantidade={propostas.length} descricao="Veja se o dia é bom para você.">
+                {cartoes(propostas, "Responder")}
+              </Grupo>
+            )}
+            {responder.length > 0 && (
+              <Grupo titulo="Sua vez de responder" quantidade={responder.length} descricao="O técnico está esperando você.">
+                {cartoes(responder, "Responder", "#responder")}
+              </Grupo>
+            )}
+            {comVisita.length > 0 && (
+              <Grupo titulo="Visita marcada" quantidade={comVisita.length} descricao="Deixe alguém em casa no período combinado.">
+                {cartoes(comVisita, "Ver visita")}
+              </Grupo>
+            )}
+            {comTecnico.length > 0 && (
+              <Grupo titulo="Com o técnico" quantidade={comTecnico.length} descricao="Já tem alguém cuidando. A resposta aparece aqui.">
+                {cartoes(comTecnico, "Abrir conversa", "#conversa")}
+              </Grupo>
+            )}
+            {naFila.length > 0 && (
+              <Grupo titulo="Na fila" quantidade={naFila.length} descricao="Quando um técnico assumir, a conversa abre.">
+                {cartoes(naFila, "Ver detalhes")}
+              </Grupo>
+            )}
+          </div>
+        );
+      }}
+    </TelaChamados>
   );
 }

@@ -2,28 +2,26 @@
 
 import clsx from "clsx";
 import { Download, SearchX, Table2 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
-import { CampoBusca, FiltroPrioridade } from "@/components/filtros";
-import { IconePrioridade, IconeStatus } from "@/components/icones";
-import { MenuStatus } from "@/components/menu-status";
+import { CampoBusca, Escolha, FiltroPrioridade } from "@/components/filtros";
+import { EtiquetaPrioridade, EtiquetaStatus, ICONE_CATEGORIA } from "@/components/icones";
 import { Paginacao } from "@/components/paginacao";
-import { Pessoa } from "@/components/pessoa";
 import { useToast } from "@/components/toast";
-import { BarraPagina, Botao, EstadoVazio, ErroApi, Skeleton } from "@/components/ui";
+import { Abas, Botao, CabecalhoPagina, ErroApi, EstadoVazio, Folha, Pagina, Skeleton } from "@/components/ui";
 import {
   api,
   ApiError,
   type Chamado,
   type FiltrosChamados,
   type Ordenacao,
-  type Pagina,
+  type Pagina as PaginaApi,
   type Prioridade,
-  type StatusChamado,
 } from "@/lib/api";
-import { useChamados } from "@/lib/chamados";
-import { codigo, formatarData, idade, ORDEM_STATUS, PRIORIDADE, STATUS } from "@/lib/format";
+import { CATEGORIA, codigo, formatarData, ORDEM_PRIORIDADE, ORDEM_STATUS, PRIORIDADE, STATUS } from "@/lib/format";
 import { useAgora, useAtrasado, useCarregar } from "@/lib/hooks";
+import { COR_PRAZO, situacaoDoPrazo } from "@/lib/prazo";
 
 const TAMANHO = 20;
 
@@ -32,6 +30,13 @@ const ORDENACOES: { valor: Ordenacao; rotulo: string }[] = [
   { valor: "antigos", rotulo: "Mais antigos" },
   { valor: "urgencia", rotulo: "Mais urgentes" },
 ];
+
+const ABAS = [
+  { valor: "todos" as const, rotulo: "Todos" },
+  ...ORDEM_STATUS.map((s) => ({ valor: s, rotulo: STATUS[s].rotulo })),
+  { valor: "vencidos" as const, rotulo: "Fora do prazo" },
+];
+type Aba = (typeof ABAS)[number]["valor"];
 
 /** Gera um CSV (abre no Excel) com todos os chamados do filtro atual. */
 async function exportarCsv(filtros: FiltrosChamados) {
@@ -44,17 +49,19 @@ async function exportarCsv(filtros: FiltrosChamados) {
 
   const escapar = (v: string) => `"${v.replaceAll('"', '""')}"`;
   const linhas = [
-    ["Código", "Título", "Descrição", "Prioridade", "Status", "Cliente", "Técnico", "Aberto em"].join(";"),
+    ["Código", "Título", "Descrição", "Motivo", "Prioridade", "Status", "Cliente", "Técnico", "Aberto em", "Prazo"].join(";"),
     ...todos.map((c) =>
       [
         codigo(c.id),
         escapar(c.titulo),
         escapar(c.descricao),
+        CATEGORIA[c.categoria].rotulo,
         PRIORIDADE[c.prioridade].rotulo,
         STATUS[c.status].rotulo,
         escapar(c.cliente.nome),
         escapar(c.tecnico?.nome ?? ""),
         formatarData(c.criado_em),
+        formatarData(c.prazo),
       ].join(";"),
     ),
   ];
@@ -71,15 +78,32 @@ async function exportarCsv(filtros: FiltrosChamados) {
 /**
  * Todos os chamados, com filtros, ordenação e paginação feitos pela API
  * (GET /chamados?status=...&prioridade=...&busca=...&ordenar=...&pagina=...).
+ * Os filtros iniciais podem vir do endereço: é assim que o painel abre a lista filtrada.
+ * A key recomeça a tabela quando esse endereço muda.
  */
 export function TabelaChamados() {
-  const router = useRouter();
-  const agora = useAgora();
-  const notificar = useToast();
-  const { destaque } = useChamados();
+  const parametros = useSearchParams();
+  return (
+    <Tabela
+      key={parametros.toString()}
+      statusInicial={ABAS.find((a) => a.valor === parametros.get("status"))?.valor ?? "todos"}
+      prioridadeInicial={ORDEM_PRIORIDADE.find((p) => p === parametros.get("prioridade")) ?? "todas"}
+    />
+  );
+}
 
-  const [status, setStatus] = useState<StatusChamado | undefined>();
-  const [prioridade, setPrioridade] = useState<Prioridade | "todas">("todas");
+function Tabela({
+  statusInicial,
+  prioridadeInicial,
+}: {
+  statusInicial: Aba;
+  prioridadeInicial: Prioridade | "todas";
+}) {
+  const router = useRouter();
+  const notificar = useToast();
+
+  const [status, setStatus] = useState(statusInicial);
+  const [prioridade, setPrioridade] = useState(prioridadeInicial);
   const [busca, setBusca] = useState("");
   const [ordenar, setOrdenar] = useState<Ordenacao>("recentes");
   const [pagina, setPagina] = useState(1);
@@ -87,7 +111,8 @@ export function TabelaChamados() {
 
   const buscaAtrasada = useAtrasado(busca.trim());
   const filtros: FiltrosChamados = {
-    status,
+    status: status === "todos" || status === "vencidos" ? undefined : status,
+    vencidos: status === "vencidos" || undefined,
     prioridade: prioridade === "todas" ? undefined : prioridade,
     busca: buscaAtrasada || undefined,
     ordenar,
@@ -97,7 +122,7 @@ export function TabelaChamados() {
   // Guarda junto a "chave" da consulta: se ela não bate com os filtros atuais,
   // a tela sabe que está carregando a nova página (sem estado extra).
   const chave = `${chaveFiltros}|${pagina}`;
-  const [carga, setCarga] = useState<{ chave: string; dados: Pagina<Chamado> } | null>(null);
+  const [carga, setCarga] = useState<{ chave: string; dados: PaginaApi<Chamado> } | null>(null);
   const [erro, setErro] = useState<ApiError | null>(null);
   const resultado = carga?.dados ?? null;
   const carregando = carga?.chave !== chave;
@@ -120,179 +145,214 @@ export function TabelaChamados() {
     setPagina(1);
   }
 
-  // Mudou o status pela tabela: atualiza só aquela linha.
-  const aoMudar = (atualizado: Chamado) =>
-    setCarga(
-      (atual) =>
-        atual && {
-          ...atual,
-          dados: {
-            ...atual.dados,
-            itens: atual.dados.itens.map((c) => (c.id === atualizado.id ? atualizado : c)),
-          },
-        },
-    );
+  async function exportar() {
+    setExportando(true);
+    try {
+      await exportarCsv(filtros);
+    } catch {
+      notificar({ tipo: "erro", titulo: "Não foi possível exportar", descricao: "Tente de novo em instantes." });
+    } finally {
+      setExportando(false);
+    }
+  }
 
-  const filtrando = status || prioridade !== "todas" || buscaAtrasada;
+  const filtrando = status !== "todos" || prioridade !== "todas" || buscaAtrasada !== "";
 
   return (
-    <>
-      <BarraPagina
-        trilha={<span className="font-medium text-texto">Todos os chamados</span>}
+    <Pagina className="max-w-[92rem]!">
+      <CabecalhoPagina
+        titulo="Todos os chamados"
+        descricao="Pesquise em todo o histórico e exporte o resultado para o Excel."
         acoes={
-          <Botao
-            variante="secundario"
-            carregando={exportando}
-            disabled={!resultado?.total}
-            onClick={async () => {
-              setExportando(true);
-              try {
-                await exportarCsv(filtros);
-              } catch {
-                notificar({ tipo: "erro", titulo: "Não foi possível exportar o CSV" });
-              } finally {
-                setExportando(false);
-              }
-            }}
-          >
-            {!exportando && <Download className="size-3.5" />}
+          <Botao variante="secundario" carregando={exportando} disabled={!resultado?.total} onClick={() => void exportar()}>
+            {!exportando && <Download className="size-4.5" aria-hidden />}
             Exportar CSV
           </Botao>
         }
       />
 
-      {/* Abas de status + filtros */}
-      <div className="flex flex-col gap-2 border-b border-linha px-4 py-2.5 sm:px-6 xl:flex-row xl:items-center">
-        <div className="-mx-1 flex gap-1 overflow-x-auto px-1">
-          {([undefined, ...ORDEM_STATUS] as const).map((s) => (
-            <button
-              key={s ?? "todos"}
-              onClick={() => filtrar(() => setStatus(s))}
-              className={clsx(
-                "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition",
-                status === s ? "bg-hover text-texto" : "text-suave hover:text-texto-2",
-              )}
-            >
-              {s && <IconeStatus status={s} className="size-3" />}
-              {s ? STATUS[s].rotulo : "Todos"}
-            </button>
-          ))}
-        </div>
-        <div className="hidden flex-1 xl:block" />
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <FiltroPrioridade valor={prioridade} aoMudar={(p) => filtrar(() => setPrioridade(p))} />
-          <select
-            value={ordenar}
-            onChange={(e) => filtrar(() => setOrdenar(e.target.value as Ordenacao))}
-            aria-label="Ordenar"
-            className="h-7 rounded-md border border-linha bg-fundo/50 px-2 text-xs text-texto-2 focus:border-destaque/60 focus:outline-none"
-          >
-            {ORDENACOES.map((o) => (
-              <option key={o.valor} value={o.valor}>
-                {o.rotulo}
-              </option>
-            ))}
-          </select>
+      <div className="mt-6 space-y-3">
+        <Abas abas={ABAS} ativa={status} aoMudar={(s) => filtrar(() => setStatus(s))} rotulo="Situação" />
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_14rem_11rem]">
           <CampoBusca
             valor={busca}
             aoMudar={(v) => filtrar(() => setBusca(v))}
-            placeholder="Título, descrição ou CH-12…"
+            placeholder="Título, descrição ou número"
+            className="sm:max-lg:col-span-2"
+          />
+          <FiltroPrioridade valor={prioridade} aoMudar={(p) => filtrar(() => setPrioridade(p))} />
+          <Escolha
+            valor={ordenar}
+            aoMudar={(o) => filtrar(() => setOrdenar(o))}
+            opcoes={ORDENACOES}
+            rotulo="Ordenar por"
           />
         </div>
       </div>
 
-      {erro && !resultado ? (
-        <ErroApi mensagem={erro.message} aoTentar={carregar} />
-      ) : !resultado ? (
-        <div className="space-y-px p-4 sm:px-6">
-          {[1, 2, 3, 4].map((n) => (
-            <Skeleton key={n} className="h-11 w-full" />
-          ))}
-        </div>
-      ) : resultado.total === 0 ? (
-        filtrando ? (
-          <EstadoVazio
-            className="my-auto"
-            icone={SearchX}
-            titulo="Nenhum chamado com esses filtros"
-            descricao="Ajuste os filtros ou a busca."
-          />
+      <div className="mt-4">
+        {erro && !resultado ? (
+          <ErroApi mensagem={erro.message} aoTentar={carregar} />
+        ) : !resultado ? (
+          <Skeleton className="h-96 w-full rounded-2xl" />
+        ) : resultado.total === 0 ? (
+          <Folha>
+            {filtrando ? (
+              <EstadoVazio
+                icone={SearchX}
+                titulo="Nenhum chamado com esses filtros"
+                acao={
+                  <Botao
+                    variante="secundario"
+                    onClick={() =>
+                      filtrar(() => {
+                        setStatus("todos");
+                        setPrioridade("todas");
+                        setBusca("");
+                      })
+                    }
+                  >
+                    Limpar filtros
+                  </Botao>
+                }
+              />
+            ) : (
+              <EstadoVazio
+                icone={Table2}
+                titulo="Nenhum chamado registrado"
+                descricao="Quando os clientes abrirem chamados, eles aparecem aqui."
+              />
+            )}
+          </Folha>
         ) : (
-          <EstadoVazio
-            className="my-auto"
-            icone={Table2}
-            titulo="Nenhum chamado registrado"
-            descricao="Quando os clientes abrirem chamados, eles aparecem aqui."
-          />
-        )
-      ) : (
-        <div className={clsx("transition-opacity", carregando && "opacity-60")}>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-[13px]">
-              <thead className="border-b border-linha text-left text-xs text-apagado">
+          <Folha className={clsx("overflow-hidden transition-opacity", carregando && "opacity-60")}>
+            {/* Celular: lista. Computador: tabela. */}
+            <ul className="divide-y divide-linha md:hidden">
+              {resultado.itens.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/chamados/${c.id}`} className="flex gap-3.5 px-4 py-4 -outline-offset-2">
+                    <IconeChamado chamado={c} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold wrap-anywhere">{c.titulo}</span>
+                      <span className="mt-0.5 block text-nota text-suave">
+                        {codigo(c.id)}, {c.cliente.nome}, {formatarData(c.criado_em)}
+                      </span>
+                      <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <EtiquetaStatus status={c.status} />
+                        <EtiquetaPrioridade prioridade={c.prioridade} />
+                        <AvisoPrazo chamado={c} />
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+
+            <table className="w-full max-md:hidden">
+              <thead className="border-b border-linha text-left text-nota text-suave">
                 <tr>
-                  <th className="w-10 py-2.5 pr-3 pl-4 font-medium sm:pl-6">
-                    <span className="sr-only">Prioridade</span>
+                  <th scope="col" className="py-3 pr-3 pl-5 font-semibold">
+                    Chamado
                   </th>
-                  <th className="w-16 px-3 py-2.5 font-medium">Código</th>
-                  <th className="px-3 py-2.5 font-medium">Título</th>
-                  <th className="w-36 px-3 py-2.5 font-medium">Cliente</th>
-                  <th className="w-36 px-3 py-2.5 font-medium">Técnico</th>
-                  <th className="w-44 py-2.5 pr-4 pl-3 font-medium sm:pr-6 xl:pr-3">Status</th>
-                  <th className="w-44 py-2.5 pr-4 pl-3 font-medium max-xl:hidden sm:pr-6">Aberto em</th>
+                  <th scope="col" className="w-40 px-3 py-3 font-semibold max-xl:hidden 2xl:w-52">
+                    Cliente
+                  </th>
+                  <th scope="col" className="w-32 px-3 py-3 font-semibold max-lg:hidden xl:w-40 2xl:w-52">
+                    Técnico
+                  </th>
+                  <th scope="col" className="w-40 px-3 py-3 font-semibold">
+                    Situação
+                  </th>
+                  <th scope="col" className="w-28 px-3 py-3 font-semibold xl:w-32">
+                    Prioridade
+                  </th>
+                  <th scope="col" className="w-40 py-3 pr-5 pl-3 font-semibold max-xl:hidden">
+                    Prazo
+                  </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-linha">
                 {resultado.itens.map((c) => (
+                  // A linha toda é clicável com o mouse. No teclado, o caminho é o link do título.
                   <tr
                     key={c.id}
                     onClick={() => router.push(`/chamados/${c.id}`)}
-                    className={clsx(
-                      "group cursor-pointer border-b border-linha-suave transition-colors hover:bg-hover/40",
-                      destaque === c.id && "animate-brilho",
-                    )}
+                    className="cursor-pointer transition-colors hover:bg-hover"
                   >
-                    <td className="py-2 pr-3 pl-4 sm:pl-6">
-                      <IconePrioridade prioridade={c.prioridade} />
+                    <td className="max-w-0 py-3.5 pr-3 pl-5">
+                      <div className="flex items-center gap-3.5">
+                        <IconeChamado chamado={c} />
+                        <div className="min-w-0">
+                          <Link
+                            href={`/chamados/${c.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="block truncate font-semibold"
+                          >
+                            {c.titulo}
+                          </Link>
+                          <span className="block truncate text-nota text-suave">
+                            {codigo(c.id)}, <span className="xl:hidden">{c.cliente.nome}</span>
+                            <span className="max-xl:hidden">{CATEGORIA[c.categoria].rotulo.toLowerCase()}</span>
+                          </span>
+                        </div>
+                      </div>
                     </td>
-                    <td className="px-3 py-2 font-mono text-xs text-apagado">{codigo(c.id)}</td>
-                    <td className="max-w-0 px-3 py-2">
-                      <p className="truncate font-medium text-texto">{c.titulo}</p>
+                    <td className="max-w-0 truncate px-3 py-3 max-xl:hidden">{c.cliente.nome}</td>
+                    <td className="max-w-0 truncate px-3 py-3 max-lg:hidden">
+                      {c.tecnico?.nome ?? <span className="text-suave">Sem técnico</span>}
                     </td>
-                    <td className="max-w-0 px-3 py-2 text-texto-2">
-                      <Pessoa usuario={c.cliente} className="max-w-full" />
+                    <td className="px-3 py-3">
+                      <EtiquetaStatus status={c.status} />
                     </td>
-                    <td className="max-w-0 px-3 py-2 text-texto-2">
-                      <Pessoa usuario={c.tecnico} className="max-w-full" />
+                    <td className="px-3 py-3">
+                      <EtiquetaPrioridade prioridade={c.prioridade} curta />
                     </td>
-                    <td className="py-1 pr-4 pl-3 whitespace-nowrap sm:pr-6 xl:pr-3" onClick={(e) => e.stopPropagation()}>
-                      <MenuStatus
-                        chamado={c}
-                        comRotulo
-                        alinhar="esquerda"
-                        className="-ml-2 w-fit"
-                        aoMudar={aoMudar}
-                      />
-                    </td>
-                    <td className="py-2 pr-4 pl-3 whitespace-nowrap text-suave max-xl:hidden sm:pr-6">
-                      {formatarData(c.criado_em)}
-                      <span className="ml-1.5 text-xs text-apagado">· {idade(c.criado_em, agora)}</span>
+                    <td className="py-3 pr-5 pl-3 whitespace-nowrap text-texto-2 max-xl:hidden">
+                      {formatarData(c.prazo)}
+                      <AvisoPrazo chamado={c} className="block" />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-          <Paginacao
-            pagina={resultado.pagina}
-            paginas={resultado.paginas}
-            total={resultado.total}
-            tamanho={resultado.tamanho}
-            aoMudar={setPagina}
-            rotulo="chamados"
-          />
-        </div>
+
+            <div className="border-t border-linha">
+              <Paginacao
+                pagina={resultado.pagina}
+                paginas={resultado.paginas}
+                total={resultado.total}
+                tamanho={resultado.tamanho}
+                aoMudar={setPagina}
+                rotulo={["chamado", "chamados"]}
+              />
+            </div>
+          </Folha>
+        )}
+      </div>
+    </Pagina>
+  );
+}
+
+/** "vence em 1 hora" ou "venceu há 2 dias". Em dia ou resolvido, não aparece. */
+function AvisoPrazo({ chamado, className }: { chamado: Chamado; className?: string }) {
+  const prazo = situacaoDoPrazo(chamado, useAgora());
+  if (!prazo || prazo.nivel === "em_dia") return null;
+  return <span className={clsx("text-nota font-semibold", COR_PRAZO[prazo.nivel], className)}>{prazo.texto}</span>;
+}
+
+/** O motivo no quadrado dos cartões. Resolvido fica verde; urgente em aberto, laranja. */
+function IconeChamado({ chamado }: { chamado: Chamado }) {
+  const Icone = ICONE_CATEGORIA[chamado.categoria];
+  const urgente = chamado.prioridade === "alta" && chamado.status !== "resolvido";
+  return (
+    <span
+      aria-hidden
+      className={clsx(
+        "flex size-10 shrink-0 items-center justify-center rounded-xl",
+        chamado.status === "resolvido" ? "bg-sucesso-tinta text-sucesso" : urgente ? "bg-alerta-tinta text-alerta" : "bg-tinta text-ligacao",
       )}
-    </>
+    >
+      <Icone className="size-5" />
+    </span>
   );
 }

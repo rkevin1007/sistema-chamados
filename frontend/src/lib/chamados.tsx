@@ -2,11 +2,12 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { useToast } from "@/components/toast";
-import { api, ApiError, type Chamado, type StatusChamado } from "./api";
+import { api, ApiError, type Chamado, type Mensagem, type StatusChamado } from "./api";
 import { codigo, STATUS } from "./format";
 import { useAtualizacaoAutomatica } from "./hooks";
+import { useUsuario } from "./sessao";
 
-// Lista de chamados compartilhada pelas telas internas (menu lateral, fila,
+// Lista de chamados compartilhada pelas telas internas (menu lateral, etapas,
 // "meus chamados", busca rápida). A API já filtra pelo perfil: o cliente
 // recebe só os dele. A tabela do admin usa paginação própria no servidor.
 
@@ -24,6 +25,10 @@ type Estado = {
   /** Muda o status na hora (atualização otimista) e desfaz se a API recusar. */
   alterarStatus: (c: Chamado, status: StatusChamado) => Promise<Chamado | null>;
   assumir: (c: Chamado) => Promise<Chamado | null>;
+  /** A conversa foi lida: tira o aviso na hora, sem esperar a próxima atualização da lista. */
+  zerarNaoLidas: (id: number) => void;
+  /** Mensagem que acabou de aparecer na conversa: atualiza a prévia nos cartões. */
+  registrarMensagem: (id: number, mensagem: Mensagem) => void;
   /** Id do último chamado alterado, para destacar a linha na tela. */
   destaque: number | null;
 };
@@ -38,6 +43,7 @@ export function useChamados() {
 
 export function ChamadosProvider({ children }: { children: React.ReactNode }) {
   const notificar = useToast();
+  const usuario = useUsuario();
   const [chamados, setChamados] = useState<Chamado[] | null>(null);
   const [total, setTotal] = useState(0);
   const [erro, setErro] = useState<ApiError | null>(null);
@@ -63,6 +69,19 @@ export function ChamadosProvider({ children }: { children: React.ReactNode }) {
       return existe ? lista.map((c) => (c.id === novo.id ? novo : c)) : [novo, ...lista];
     });
     setDestaque(novo.id);
+  }, []);
+
+  const zerarNaoLidas = useCallback((id: number) => {
+    setChamados((lista) => lista?.map((c) => (c.id === id && c.nao_lidas ? { ...c, nao_lidas: 0 } : c)) ?? lista);
+  }, []);
+
+  const registrarMensagem = useCallback((id: number, mensagem: Mensagem) => {
+    setChamados(
+      (lista) =>
+        lista?.map((c) =>
+          c.id === id && (c.ultima_mensagem?.id ?? 0) < mensagem.id ? { ...c, ultima_mensagem: mensagem } : c,
+        ) ?? lista,
+    );
   }, []);
 
   const executar = useCallback(
@@ -111,12 +130,16 @@ export function ChamadosProvider({ children }: { children: React.ReactNode }) {
     (chamado: Chamado) =>
       executar(
         chamado,
-        { ...chamado, status: chamado.status === "aberto" ? "em_andamento" : chamado.status },
+        {
+          ...chamado,
+          status: chamado.status === "aberto" ? "em_andamento" : chamado.status,
+          tecnico: usuario ?? chamado.tecnico,
+        },
         () => api.assumir(chamado.id),
         (c) => `Você assumiu o ${codigo(c.id)}`,
         "Não foi possível assumir o chamado",
       ),
-    [executar],
+    [executar, usuario],
   );
 
   const valor = useMemo<Estado>(
@@ -129,9 +152,11 @@ export function ChamadosProvider({ children }: { children: React.ReactNode }) {
       atualizarNaLista,
       alterarStatus,
       assumir,
+      zerarNaoLidas,
+      registrarMensagem,
       destaque,
     }),
-    [chamados, total, erro, recarregar, atualizarNaLista, alterarStatus, assumir, destaque],
+    [chamados, total, erro, recarregar, atualizarNaLista, alterarStatus, assumir, zerarNaoLidas, registrarMensagem, destaque],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

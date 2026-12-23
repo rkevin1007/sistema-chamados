@@ -4,7 +4,7 @@ import { LogIn, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { PERFIS, type Perfil } from "@/lib/perfil";
 import { useSessao } from "@/lib/sessao";
-import { classesBotao, EstadoVazio, ErroApi, Skeleton } from "./ui";
+import { classesBotao, EstadoVazio, ErroApi, Pagina, Skeleton } from "./ui";
 
 /**
  * Só mostra o conteúdo para os perfis permitidos.
@@ -21,16 +21,20 @@ export function ExigePerfil({
   const { usuario, erro, recarregar } = useSessao();
 
   if (erro && usuario === undefined) {
-    return <ErroApi mensagem={erro.message} aoTentar={recarregar} />;
+    return (
+      <Pagina>
+        <ErroApi mensagem={erro.message} aoTentar={recarregar} />
+      </Pagina>
+    );
   }
 
   if (usuario === undefined) {
     return (
-      <div className="space-y-3 p-6">
-        <Skeleton className="h-5 w-48" />
-        <Skeleton className="h-9 w-full" />
-        <Skeleton className="h-9 w-full" />
-      </div>
+      <Pagina className="space-y-4">
+        <Skeleton className="h-9 w-64" />
+        <Skeleton className="h-40 w-full rounded-2xl" />
+        <Skeleton className="h-40 w-full rounded-2xl" />
+      </Pagina>
     );
   }
 

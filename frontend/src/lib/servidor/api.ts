@@ -16,6 +16,17 @@ export function respostaApiFora() {
   );
 }
 
+/**
+ * A requisição veio de uma página deste mesmo site? Compara com o cabeçalho Host
+ * (o endereço que o navegador usou), porque dentro do Docker o Next só conhece o
+ * endereço interno (0.0.0.0). Sem Origin não é navegador (ex.: curl): deixa passar.
+ */
+export function mesmaOrigem(requisicao: NextRequest) {
+  const origem = requisicao.headers.get("origin");
+  if (!origem) return true;
+  return URL.canParse(origem) && new URL(origem).host === requisicao.headers.get("host");
+}
+
 /** Grava o token no cookie da resposta. */
 export function salvarSessao(
   resposta: NextResponse,

@@ -36,7 +36,7 @@ A API é dividida em camadas, e cada uma tem um trabalho só:
 | --- | --- | --- |
 | `routers/` | Recebe o pedido e devolve a resposta | "chegou um `POST /chamados`" |
 | `schemas/` | Confere o formato dos dados | "o título precisa ter de 5 a 150 letras" |
-| `services/` | Aplica as regras de negócio | "só o admin reabre um chamado" |
+| `services/` | Aplica as regras de negócio | "só o técnico responsável preenche a ordem de serviço" |
 | `models/` | Descreve as tabelas do banco | "chamado tem título, status, cliente…" |
 | `core/` | Peças usadas por todos | senha, token, permissões, erros |
 | `db/` | Conexão com o banco | abrir e fechar a sessão |
@@ -91,7 +91,7 @@ sequenceDiagram
 
 Passo a passo, com os arquivos:
 
-1. **O clique.** O botão está em `components/menu-status.tsx` e chama `assumir()`, de `lib/chamados.tsx`.
+1. **O clique.** O botão está em `components/botao-proximo-passo.tsx` e chama `assumir()`, de `lib/chamados.tsx`.
 2. **A tela muda na hora**, antes de a resposta chegar. É a [atualização otimista](#atualização-otimista).
 3. **O pedido sai do navegador** para `/api/chamados/5/assumir`. O navegador manda o cookie junto, sozinho.
 4. **O servidor do Next recebe** em `app/api/[...caminho]/route.ts`. Ele confere se o pedido veio do próprio site, tira o token do cookie e repassa para a API no cabeçalho `Authorization`.
@@ -143,6 +143,18 @@ Nos dados vão o id do usuário (`sub`), o perfil, quando foi criado (`iat`) e q
 
 **Os dados não são secretos.** Qualquer um que tenha o token consegue ler. O que protege é a **assinatura**, feita com o `JWT_SEGREDO`, que só a API conhece. Se alguém trocar "cliente" por "admin", a assinatura deixa de bater e a API recusa. Por isso o segredo nunca vai para o git.
 
+### Trocar e recuperar a senha
+
+*Arquivo: `app/services/senhas.py`*
+
+Ninguém consegue "descobrir" a senha esquecida, porque só o hash está guardado. O caminho é criar outra:
+
+1. A pessoa pede ajuda, e o admin clica na chave ao lado do nome dela, na tela Usuários.
+2. A API sorteia uma **senha provisória**, mostrada uma única vez.
+3. Ao entrar com ela, a pessoa só consegue fazer uma coisa: criar a própria senha. Assim nem o admin fica sabendo a definitiva.
+
+**Como a troca derruba os outros aparelhos?** Cada usuário tem um número, `versao_sessao`, e todo token guarda o número de quando foi criado. Mudar a senha soma 1, e os tokens com o número antigo são recusados.
+
 ### Cookie httpOnly
 
 *Arquivo: `frontend/src/lib/servidor/api.ts`*
@@ -184,6 +196,27 @@ O que se ganha:
 - **Não repetir.** A checagem de login existe num lugar só.
 - **Não esquecer de fechar.** `obter_sessao` usa `yield`: abre, entrega e fecha no fim, mesmo se der erro.
 - **Testar fácil.** Os testes trocam o banco real por um temporário com `dependency_overrides`.
+
+### Prazo de atendimento
+
+*Arquivo: `app/services/prazos.py`*
+
+Todo chamado tem um `prazo`, calculado em um lugar só, na função `recalcular`:
+
+1. Pega a hora da última abertura no histórico e soma 4, 24 ou 72 horas, conforme a prioridade.
+2. Se o cliente confirmou uma visita para depois disso, vale o fim do período combinado.
+
+A função é chamada sempre que algo muda a conta: abrir, reabrir, confirmar ou cancelar a visita. O resultado fica gravado, e por isso o MySQL consegue ordenar por urgência e contar os vencidos sozinho.
+
+**Um detalhe de fuso:** a visita é marcada na hora local ("à tarde, até 18h"), mas o banco guarda tudo em UTC. Antes de comparar, 18h em Brasília vira 21h em UTC.
+
+### Assinatura e ordem de serviço
+
+*Arquivos: `frontend/src/components/assinatura.tsx` e `app/services/ordens.py`*
+
+A tela guarda os **traços** do dedo, uma lista de pontos, e não uma imagem. Só ao concluir eles viram um PNG. A API não confia no que chega: abre a imagem, recorta as bordas e recusa se estiver em branco.
+
+Registrar a ordem faz várias coisas de uma vez: grava a ordem e as fotos, encerra a visita, escreve na conversa e resolve o chamado. Tudo na mesma transação: se uma parte falhar, nenhuma vale.
 
 ### ORM (SQLAlchemy)
 
@@ -249,20 +282,24 @@ O site parece instantâneo. Só vale para ações que quase sempre dão certo e 
 
 ### Testes automatizados
 
-*Arquivos: `tests/`*
+*Arquivos: `tests/` e `frontend/e2e/`*
 
 Cada teste monta uma situação, faz um pedido e confere o resultado. O pytest prepara o cenário com **fixtures** (funções em `conftest.py`): se o teste pede `tecnico`, recebe um técnico já criado e logado.
 
 No computador os testes usam SQLite na memória, que é rápido. Na CI usam MySQL, igual ao banco real. Isso importa: os dois têm diferenças, e o problema do `downgrade` só aparecia no MySQL.
 
+**Testes de tela** (`frontend/e2e/`) usam o site como uma pessoa usaria: o Playwright abre um Chrome, clica e lê o que aparece. Pegam o que o teste da API não vê, como um botão que sumiu. São mais lentos, então cobrem os caminhos principais, e cada regra continua testada na API. Rode `npx playwright test --ui` para assistir passo a passo.
+
 ### Docker
 
-*Arquivos: `Dockerfile`, `frontend/Dockerfile` e `docker-compose.yml`*
+*Arquivos: `Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml`, `docker-compose.producao.yml` e `docker/`*
 
 - **Imagem:** o pacote com o programa e tudo de que ele precisa. O `Dockerfile` é a receita.
 - **Container:** a imagem rodando.
 - **Compose:** sobe vários containers juntos, já conectados. Dentro dele a API acha o banco pelo nome `db`, não por `localhost`.
 - **Volume:** onde os dados do MySQL ficam. Sem ele, sumiriam junto com o container.
+- **Backup:** o serviço `backup` roda `docker/backup.sh`, que copia o banco inteiro para a pasta `backups/` uma vez por dia. Volume não é backup: `docker compose down -v` apaga o volume, mas não a pasta. E um backup só é confiável depois que alguém testou a restauração.
+- **Demonstração e produção separadas:** o `docker-compose.yml` tem contas de exemplo e uma senha qualquer, porque só roda no seu computador. O `docker-compose.producao.yml` lê as senhas de um arquivo que não vai para o git.
 - **Healthcheck:** um teste repetido de "já está pronto?". A API só sobe depois que o MySQL responde.
 
 ## 5. Por que cada decisão foi tomada
@@ -276,7 +313,17 @@ No computador os testes usam SQLite na memória, que é rápido. Na CI usam MySQ
 | Buscar o usuário a cada pedido | Confiar só no token | Desativar alguém vale na hora. Custa uma consulta simples |
 | Cookie `httpOnly` | `localStorage` | O JavaScript da página não lê o token |
 | 404 no chamado alheio | 403 | O 403 confirmaria que o chamado existe |
+| Buscar mensagens novas a cada 4 s | WebSocket | Muito mais simples, e 4 segundos bastam para um atendimento. O pedido leva o id da última mensagem que já está na tela, então a resposta é pequena |
+| Marcador de leitura por pessoa | Campo "lida" na mensagem | Cada um lê no seu tempo, e o chamado pode trocar de técnico |
 | Tabela de histórico | Só o status atual | Responde quem, quando e quanto tempo levou |
+| Foto guardada no banco | Pasta no servidor ou S3 | Já reduzida, é pequena. Grava junto com a mensagem e entra no mesmo backup |
+| `SELECT ... FOR UPDATE` ao mudar um chamado | Só conferir se já tem técnico | Entre conferir e gravar cabe outra pessoa. A trava faz a segunda esperar a primeira terminar |
+| Contar tentativas no banco | Contar na memória da API | Reiniciar a API não zera a contagem, e funciona com mais de uma cópia no ar |
+| Regravar a foto recebida | Guardar o arquivo como veio | O nome e o tipo do arquivo podem mentir. Abrir e gravar de novo garante que é uma imagem e apaga o GPS |
+| Visita em tabela própria | Um status "visita agendada" | O chamado continua em atendimento e a conversa segue aberta. A visita tem o próprio caminho: proposta, confirmada ou recusada |
+| Data da visita sem hora nem fuso | Data e hora em UTC | É um dia do calendário. Convertido para UTC, o dia 15 poderia virar 14 em outro fuso |
+| Prazo gravado no chamado | Calcular toda vez | O banco ordena e filtra por ele com um índice. O preço é lembrar de recalcular quando algo muda, então a conta fica numa função só |
+| PDF pela impressão do navegador | Gerar no servidor | Todo aparelho já faz, sem mais uma biblioteca |
 | Desativar usuário | Apagar | Apagar quebraria os chamados e o histórico ligados a ele |
 | Status guardado como texto | `ENUM` do MySQL | Incluir um valor novo não exige mudar o tipo da coluna |
 | Datas em UTC | Horário local | Não depende do fuso do servidor. O navegador converte na hora de mostrar |
@@ -295,7 +342,7 @@ As respostas são curtas de propósito. Treine dizer com suas palavras e tenha s
 *Responda com a sua experiência.* Uma opção é o login: decidir onde guardar o token e fazer o Next repassá-lo para a API. Outra é a migração que funcionava em teoria e falhou ao ser desfeita no MySQL.
 
 **3. O que você melhoraria?**
-Trataria dois técnicos assumindo o mesmo chamado no mesmo instante, travando a linha no banco. Também colocaria limite de tentativas de login e testes de tela.
+Trocaria a consulta periódica da conversa por WebSocket, para muita gente conversar ao mesmo tempo. Também levaria as fotos para um serviço de arquivos, como o S3, se o volume crescesse.
 
 **4. Você usou IA para fazer?**
 *Seja sincero.* Por exemplo: "Usei como apoio para escrever e revisar, e estudei cada parte para entender as decisões." Depois mostre que entende: ofereça explicar qualquer arquivo.
@@ -332,7 +379,7 @@ A API busca o usuário pelo email, compara a senha com o hash e gera um JWT assi
 O id, o perfil e a validade. O conteúdo pode ser lido, então não coloco nada secreto. A assinatura garante que ninguém alterou.
 
 **14. Como invalidar um JWT antes de vencer?**
-O token sozinho não permite. Aqui a API busca o usuário a cada pedido, então desativá-lo corta o acesso. Para revogar um token só, eu usaria uma lista de tokens bloqueados ou tokens curtos com renovação.
+O token sozinho não permite. Aqui a API busca o usuário a cada pedido, então desativá-lo corta o acesso. Trocar a senha também derruba todos os tokens da pessoa, porque cada um guarda a versão da sessão. Para revogar um token só, eu usaria uma lista de tokens bloqueados ou tokens curtos com renovação.
 
 **15. Por que não guardar a senha criptografada?**
 Porque criptografia se desfaz com a chave. Se a chave vazasse, todas as senhas vazariam. O hash não volta atrás, e o Argon2 é lento para dificultar tentativas em massa.
@@ -369,7 +416,7 @@ Para versionar o banco junto com o código. Qualquer pessoa roda `alembic upgrad
 Mudar a tela antes de a API responder e desfazer se ela recusar. Usei ao assumir e mudar o status. Não usaria numa ação crítica, como um pagamento.
 
 **25. Como você garante que o código funciona?**
-São 58 testes da API cobrindo login, permissões e transições, inclusive os casos que devem falhar. O GitHub Actions roda os testes num MySQL real, junto com lint e build, a cada push. E o Docker garante que o ambiente é o mesmo em qualquer computador.
+Os testes da API cobrem login, permissões, transições, a conversa, as visitas e os prazos, inclusive os casos que devem falhar. Os testes de tela abrem um navegador e fazem o caminho completo, do pedido à solução. O GitHub Actions roda tudo a cada push, com MySQL real. E o Docker garante que o ambiente é o mesmo em qualquer computador.
 
 ## 7. Exercícios
 
@@ -378,6 +425,6 @@ Do mais fácil para o mais difícil. Faça cada um numa branch e rode `pytest` n
 1. Mude o tamanho mínimo do título de 5 para 15 letras na API. Quais testes quebram, e por quê? O que o site mostra se você digitar um título de 10 letras?
 2. Em `/docs`, clique em *Authorize*, entre como cliente e tente `GET /usuarios`. Explique a resposta.
 3. Crie um filtro por técnico em `GET /chamados` (`?tecnico_id=2`) e um teste para ele.
-4. Adicione o campo `telefone` ao usuário: model, migração, schema e tela.
-5. Crie comentários no chamado: tabela, endpoints, permissões, testes e tela. Passa por todas as camadas.
-6. Resolva a corrida ao assumir um chamado, usando `with_for_update()` do SQLAlchemy.
+4. Adicione o campo `apelido` ao usuário: model, migração, schema e tela. O `telefone` já percorreu esse caminho: siga-o como modelo.
+5. A conversa (`app/services/mensagens.py`) passa por todas as camadas: siga uma mensagem da tela até o banco. Depois, permita apagar a própria mensagem por até 1 minuto: endpoint, regra, testes e tela.
+6. Apague a linha `travar_chamado(...)` de `assumir_chamado` e rode `tests/test_simultaneos.py` no MySQL. Explique o que aconteceu e por que o SQLite pula esse teste.

@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import configuracoes
 from app.core.erros import ErroDeNegocio
-from app.routers import auth, chamados, indicadores, sistema, usuarios
+from app.routers import auth, chamados, indicadores, ordens, respostas, sistema, usuarios
 
 app = FastAPI(
     title=configuracoes.nome_app,
@@ -27,6 +27,19 @@ app.add_middleware(
 )
 
 
+# Uma foto de 12 MB mais os outros campos do formulário.
+CORPO_MAXIMO = 13 * 1024 * 1024
+
+
+@app.middleware("http")
+async def limitar_corpo(requisicao: Request, seguir):
+    """Recusa um envio enorme pelo tamanho declarado, antes de receber o arquivo."""
+    tamanho = requisicao.headers.get("content-length", "0")
+    if not tamanho.isdigit() or int(tamanho) > CORPO_MAXIMO:
+        return JSONResponse(status_code=413, content={"detail": "O arquivo é grande demais"})
+    return await seguir(requisicao)
+
+
 @app.exception_handler(ErroDeNegocio)
 def tratar_erro_de_negocio(_: Request, erro: ErroDeNegocio) -> JSONResponse:
     # Mesmo formato do HTTPException do FastAPI: {"detail": "..."}
@@ -41,7 +54,8 @@ def tratar_validacao(_: Request, erro: RequestValidationError) -> JSONResponse:
     erros = [
         {
             "campo": ".".join(str(parte) for parte in e["loc"] if parte not in ("body", "query")),
-            "mensagem": e["msg"],
+            # O Pydantic põe "Value error, " antes das mensagens escritas por nós.
+            "mensagem": e["msg"].removeprefix("Value error, "),
         }
         for e in erro.errors()
     ]
@@ -51,5 +65,7 @@ def tratar_validacao(_: Request, erro: RequestValidationError) -> JSONResponse:
 app.include_router(sistema.router)
 app.include_router(auth.router)
 app.include_router(chamados.router)
+app.include_router(ordens.router)
+app.include_router(respostas.router)
 app.include_router(usuarios.router)
 app.include_router(indicadores.router)

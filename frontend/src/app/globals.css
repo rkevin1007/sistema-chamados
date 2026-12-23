@@ -4,138 +4,152 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ---------------------------------------------------------------------------
-   Paleta: azul (#7170ff) + branco, com modo claro e escuro.
-   Use nas classes do Tailwind: bg-fundo, bg-painel, border-linha, text-texto,
+   Paleta: azul + branco, com modo claro e escuro.
+   Use nas classes do Tailwind: bg-fundo, bg-folha, border-linha, text-texto,
    text-suave, bg-destaque... O valor muda sozinho conforme o tema.
+   Todo texto tem contraste de pelo menos 4,5:1 (mínimo recomendado pela WCAG).
    --------------------------------------------------------------------------- */
 
-/* Modo claro: branco suave, sem brilho forte, para não cansar a vista. */
+/* Modo claro: branco suave, levemente azulado, para não cansar a vista. */
 :root {
-  --fundo: #eef0f4;
-  --painel: #f8f9fb;
-  --elevado: #ffffff;
-  --hover: #e8ebf1;
-  --linha: #dde1e8;
-  --linha-suave: #eaedf2;
-  --borda-forte: #c5cad4;
-  --trilho: #e3e6ed;
+  --fundo: #eff0f8; /* atrás de tudo */
+  --folha: #fbfbfe; /* onde o conteúdo é lido */
+  --hover: #e6e7f3;
+  --linha: #dcdeec;
+  --borda-campo: #878aa5;
+  --trilho: #d5d7e8;
 
-  --texto: #1b1d24;
-  --texto-2: #3d414b;
-  --suave: #6a707b;
-  --apagado: #9aa0aa;
+  --texto: #1a1b2e;
+  --texto-2: #3c3e55;
+  --suave: #5b5e78;
 
-  --destaque: #7170ff;
-  --destaque-forte: #5e5ce6;
+  --destaque: #5b57ea; /* botões e seleção */
+  --destaque-forte: #4844d1;
+  --ligacao: #4f4bdc; /* azul para texto e links */
+  --tinta: #e8e7ff; /* fundo azul bem claro */
 
-  --sucesso: #059669;
-  --perigo: #e11d48;
-  --alerta: #ea580c;
+  --barra: #4f4bdc; /* menu lateral e tela de entrada */
+  --barra-hover: #6360e6;
+  --barra-campo: #413dc4;
+  --barra-suave: #e3e2ff;
 
-  --veu: rgb(30 35 50 / 0.28);
-  --sombra: rgb(30 35 50 / 0.14);
-  --grade: rgb(30 35 50 / 0.05);
+  --sucesso: #0b7a55;
+  --sucesso-tinta: #e2f4ec;
+  --alerta: #b93815;
+  --alerta-tinta: #fdeae3;
+  --perigo: #c01f45;
+  --perigo-tinta: #fde8ed;
+
+  --veu: rgb(26 27 46 / 0.4);
+  --sombra: rgb(26 27 46 / 0.16);
 
   color-scheme: light;
 }
 
-/* Modo escuro: quase preto, como estava. */
-.dark {
-  --fundo: #08090a;
-  --painel: #0f1011;
-  --elevado: #16171a;
-  --hover: #1d1e22;
-  --linha: #23252a;
-  --linha-suave: #191a1d;
-  --borda-forte: #34363c;
-  --trilho: #1c1d21;
+/* Modo escuro: quase preto, com o menu em azul profundo.
+   Só na tela: no papel, as cores são sempre as do modo claro. */
+@media screen {
+  .dark {
+    --fundo: #08090a;
+    --folha: #131417;
+    --hover: #212227;
+    --linha: #292b31;
+    --borda-campo: #6b6f7d;
+    --trilho: #33353d;
 
-  --texto: #f7f8f8;
-  --texto-2: #d0d6e0;
-  --suave: #8a8f98;
-  --apagado: #5c6068;
+    --texto: #f4f5f7;
+    --texto-2: #c9cdd8;
+    --suave: #9a9fae;
 
-  --sucesso: #34d399;
-  --perigo: #fb7185;
-  --alerta: #fb923c;
+    --destaque: #625eee;
+    --destaque-forte: #7471f5;
+    --ligacao: #a5a3ff;
+    --tinta: #1f1e40;
 
-  --veu: rgb(0 0 0 / 0.6);
-  --sombra: rgb(0 0 0 / 0.6);
-  --grade: rgb(255 255 255 / 0.04);
+    --barra: #1b194c;
+    --barra-hover: #2a2868;
+    --barra-campo: #131138;
+    --barra-suave: #bcbaf6;
 
-  color-scheme: dark;
+    --sucesso: #45d0a0;
+    --sucesso-tinta: #0f2a22;
+    --alerta: #ff9a76;
+    --alerta-tinta: #351a11;
+    --perigo: #ff8095;
+    --perigo-tinta: #38141d;
+
+    --veu: rgb(0 0 0 / 0.65);
+    --sombra: rgb(0 0 0 / 0.55);
+
+    color-scheme: dark;
+  }
 }
 
 @theme inline {
   --color-fundo: var(--fundo);
-  --color-painel: var(--painel);
-  --color-elevado: var(--elevado);
+  --color-folha: var(--folha);
   --color-hover: var(--hover);
   --color-linha: var(--linha);
-  --color-linha-suave: var(--linha-suave);
-  --color-borda-forte: var(--borda-forte);
+  --color-borda-campo: var(--borda-campo);
   --color-trilho: var(--trilho);
 
   --color-texto: var(--texto);
   --color-texto-2: var(--texto-2);
   --color-suave: var(--suave);
-  --color-apagado: var(--apagado);
 
   --color-destaque: var(--destaque);
   --color-destaque-forte: var(--destaque-forte);
+  --color-ligacao: var(--ligacao);
+  --color-tinta: var(--tinta);
+
+  --color-barra: var(--barra);
+  --color-barra-hover: var(--barra-hover);
+  --color-barra-campo: var(--barra-campo);
+  --color-barra-suave: var(--barra-suave);
 
   --color-sucesso: var(--sucesso);
-  --color-perigo: var(--perigo);
+  --color-sucesso-tinta: var(--sucesso-tinta);
   --color-alerta: var(--alerta);
+  --color-alerta-tinta: var(--alerta-tinta);
+  --color-perigo: var(--perigo);
+  --color-perigo-tinta: var(--perigo-tinta);
 
   --color-veu: var(--veu);
   --color-sombra: var(--sombra);
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-mono-geist), ui-monospace, monospace;
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Tamanhos de texto. Nada abaixo de 13 px: text-nota, text-corpo, text-sub, text-titulo. */
 @theme {
-  --animate-entrar: entrar 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-surgir: surgir 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  --text-nota: 0.8125rem;
+  --text-nota--line-height: 1.45;
+  --text-corpo: 0.9375rem;
+  --text-corpo--line-height: 1.5;
+  --text-sub: 1.125rem;
+  --text-sub--line-height: 1.35;
+  --text-titulo: 1.75rem;
+  --text-titulo--line-height: 1.2;
+
+  --ease-saida: cubic-bezier(0.23, 1, 0.32, 1);
   --animate-brilho: brilho 1.6s ease-out;
-}
-
-@keyframes entrar {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes surgir {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
 }
 
 /* Linha que acabou de mudar de status pisca de leve para o olho acompanhar. */
 @keyframes brilho {
   from {
-    background-color: rgb(113 112 255 / 0.18);
-  }
-  to {
-    background-color: transparent;
+    background-color: var(--tinta);
   }
 }
 
 body {
-  @apply bg-fundo text-texto antialiased;
-  font-feature-settings: "cv11", "ss01", "ss03";
+  @apply bg-fundo text-corpo text-texto antialiased;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 /* Troca de tema suave (só cores, sem mexer em animações). */
@@ -147,7 +161,20 @@ html.trocando-tema * {
 }
 
 ::selection {
-  background: rgb(113 112 255 / 0.3);
+  background: var(--destaque);
+  color: #fff;
+}
+
+/* Foco do teclado: igual em todos os controles. No menu azul, o contorno é branco. */
+/* Em @layer base para que uma classe (ex.: -outline-offset-2) possa ajustar o contorno. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ligacao);
+    outline-offset: 2px;
+  }
+  .sobre-azul :focus-visible {
+    outline-color: #fff;
+  }
 }
 
 button:not(:disabled),
@@ -156,7 +183,78 @@ label:has(input[type="radio"]) {
   cursor: pointer;
 }
 
+input,
+textarea {
+  caret-color: var(--ligacao);
+}
+::placeholder {
+  color: var(--suave);
+  opacity: 1;
+}
+
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--borda-forte) transparent;
+  scrollbar-color: var(--borda-campo) transparent;
+}
+
+/* Janelas (<dialog>): entram do centro, com leve aumento. */
+dialog.janela {
+  transition:
+    opacity 0.2s var(--ease-saida),
+    transform 0.2s var(--ease-saida);
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+dialog.janela::backdrop,
+dialog.janela-rapida::backdrop {
+  background: var(--veu);
+}
+
+/* Avisos no rodapé: sobem ao aparecer. */
+.aviso {
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s var(--ease-saida);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+/* Tela de entrada: o trajeto se desenha uma vez, de cima para baixo. */
+@keyframes desenhar {
+  from {
+    transform: scaleY(0);
+  }
+}
+.trajeto-entrada {
+  transform-origin: top;
+  animation: desenhar 0.5s var(--ease-saida) backwards;
+}
+
+/* Impressão (ordem de serviço): só o documento, em fundo branco. */
+@page {
+  margin: 14mm;
+}
+@media print {
+  html {
+    font-size: 12.5px; /* tudo encolhe junto: uma ordem comum cabe em uma folha A4 */
+  }
+  body {
+    background: #fff;
+  }
+}
+
+/* Quem pediu menos movimento no sistema operacional não vê deslocamentos. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

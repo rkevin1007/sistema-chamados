@@ -1,11 +1,15 @@
 """Hash de senha (Argon2) e tokens de acesso (JWT)."""
 
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
 import jwt
 from pwdlib import PasswordHash
 
 from app.core.config import configuracoes
+
+if TYPE_CHECKING:
+    from app.models import Usuario
 
 # Argon2: algoritmo lento de propósito e com "sal" aleatório,
 # o que torna inviável descobrir a senha a partir do hash.
@@ -25,11 +29,12 @@ def verificar_senha(senha: str, hash_salvo: str) -> bool:
 HASH_FALSO = gerar_hash_senha("senha-que-nao-existe")
 
 
-def criar_token(usuario_id: int, perfil: str) -> str:
+def criar_token(usuario: "Usuario") -> str:
     agora = datetime.now(UTC)
     dados = {
-        "sub": str(usuario_id),
-        "perfil": perfil,
+        "sub": str(usuario.id),
+        "perfil": usuario.perfil,
+        "v": usuario.versao_sessao,
         "iat": agora,
         "exp": agora + timedelta(minutes=configuracoes.jwt_expira_minutos),
     }

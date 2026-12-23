@@ -28,7 +28,13 @@ def test_indicadores_do_admin(client, cliente, tecnico, admin, abrir_chamado):
     assert dados["sem_tecnico"] == 2
     assert dados["tempo_medio_resolucao_horas"] is not None
     assert dados["tecnicos"] == [
-        {"id": tecnico_usuario.id, "nome": "Carlos Lima", "em_andamento": 0, "resolvidos": 1}
+        {
+            "id": tecnico_usuario.id,
+            "nome": "Carlos Lima",
+            "em_andamento": 0,
+            "resolvidos": 1,
+            "nota_media": None,
+        }
     ]
 
 

@@ -17,8 +17,18 @@ class Configuracoes(BaseSettings):
         extra="ignore",
     )
 
-    nome_app: str = "Sistema de Chamados"
+    nome_app: str = "Central de Chamados"
     versao: str = "1.0.0"
+    # Define que dia é "hoje" ao marcar uma visita.
+    fuso_horario: str = "America/Sao_Paulo"
+
+    # Prazo para resolver um chamado, em horas corridas, conforme a prioridade.
+    prazo_alta_horas: int = Field(default=4, ge=1)
+    prazo_media_horas: int = Field(default=24, ge=1)
+    prazo_baixa_horas: int = Field(default=72, ge=1)
+
+    # Por quantos dias, depois de resolvido, o cliente pode reabrir o próprio chamado.
+    dias_para_reabrir: int = Field(default=7, ge=0)
 
     # Banco de dados (MySQL). Cada parte separada: assim nenhum caractere
     # especial da senha (como "@") quebra a URL de conexão.

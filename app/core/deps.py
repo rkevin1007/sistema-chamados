@@ -19,7 +19,7 @@ oauth2 = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 SessaoDep = Annotated[Session, Depends(obter_sessao)]
 
 
-def usuario_atual(token: Annotated[str | None, Depends(oauth2)], sessao: SessaoDep) -> Usuario:
+def usuario_logado(token: Annotated[str | None, Depends(oauth2)], sessao: SessaoDep) -> Usuario:
     if not token:
         raise NaoAutenticado("Faça login para continuar")
     try:
@@ -30,8 +30,20 @@ def usuario_atual(token: Annotated[str | None, Depends(oauth2)], sessao: SessaoD
 
     usuario = sessao.get(Usuario, usuario_id)
     # Usuário desativado perde o acesso na hora, mesmo com token ainda válido.
-    if usuario is None or not usuario.ativo:
+    # O mesmo vale para quem mudou a senha: os tokens da versão anterior são recusados.
+    # (Tokens criados antes de existir a versão contam como versão 1.)
+    if usuario is None or not usuario.ativo or dados.get("v", 1) != usuario.versao_sessao:
         raise NaoAutenticado("Sessão inválida ou expirada. Faça login novamente")
+    return usuario
+
+
+# Só para as rotas que funcionam com a senha provisória: ver quem sou e trocar a senha.
+LogadoDep = Annotated[Usuario, Depends(usuario_logado)]
+
+
+def usuario_atual(usuario: LogadoDep) -> Usuario:
+    if usuario.trocar_senha:
+        raise SemPermissao("Crie sua nova senha para continuar")
     return usuario
 
 

@@ -1,25 +1,29 @@
 import clsx from "clsx";
-import { Check, Loader2, Plug, type LucideIcon } from "lucide-react";
-import type { StatusChamado } from "@/lib/api";
-import { ORDEM_STATUS, STATUS } from "@/lib/format";
+import { Loader2, Unplug, type LucideIcon } from "lucide-react";
 
 // ---------------------------------------------------------------- Botões
 
 type VarianteBotao = "primario" | "secundario" | "fantasma";
+type TamanhoBotao = "sm" | "md" | "lg";
 
 const VARIANTES: Record<VarianteBotao, string> = {
-  primario:
-    "bg-destaque text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2)] hover:bg-destaque-forte focus-visible:outline-destaque",
-  secundario:
-    "border border-linha bg-elevado text-texto-2 hover:bg-hover hover:text-texto focus-visible:outline-destaque",
-  fantasma: "text-suave hover:bg-hover hover:text-texto focus-visible:outline-destaque",
+  primario: "bg-destaque text-white hover:bg-destaque-forte",
+  secundario: "border border-borda-campo/60 bg-folha text-texto hover:bg-hover",
+  fantasma: "text-texto-2 hover:bg-hover hover:text-texto",
 };
 
-export function classesBotao(variante: VarianteBotao = "primario", tamanho: "sm" | "md" = "md") {
+const TAMANHOS: Record<TamanhoBotao, string> = {
+  sm: "h-9 px-3 text-nota",
+  md: "h-10 px-4 text-corpo",
+  lg: "h-12 px-5 text-corpo",
+};
+
+export function classesBotao(variante: VarianteBotao = "primario", tamanho: TamanhoBotao = "md") {
   return clsx(
-    "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50",
-    tamanho === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-[13px]",
+    "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg font-semibold whitespace-nowrap select-none",
+    "transition-[background-color,transform] duration-150 ease-saida active:scale-[0.97]",
+    "disabled:pointer-events-none disabled:opacity-50",
+    TAMANHOS[tamanho],
     VARIANTES[variante],
   );
 }
@@ -31,31 +35,34 @@ export function Botao({
   className,
   children,
   disabled,
+  type = "button",
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variante?: VarianteBotao;
-  tamanho?: "sm" | "md";
+  tamanho?: TamanhoBotao;
   carregando?: boolean;
 }) {
   return (
     <button
+      type={type}
       className={clsx(classesBotao(variante, tamanho), className)}
       disabled={disabled || carregando}
+      aria-busy={carregando || undefined}
       {...props}
     >
-      {carregando && <Loader2 className="size-3.5 animate-spin" />}
+      {carregando && <Loader2 className="size-4 animate-spin" />}
       {children}
     </button>
   );
 }
 
-/** Tecla de atalho: <Tecla>K</Tecla> */
+/** Tecla de atalho: <Tecla>K</Tecla>. Some em telas de toque, que não têm teclado. */
 export function Tecla({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <kbd
       className={clsx(
-        "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded border border-linha bg-fundo/60 px-1 font-mono text-[10px] font-medium text-suave",
-        className,
+        "inline-flex h-5 min-w-5 items-center justify-center rounded border px-1 font-sans text-[0.75rem] font-semibold pointer-coarse:hidden",
+        className ?? "border-linha text-suave",
       )}
     >
       {children}
@@ -63,32 +70,126 @@ export function Tecla({ children, className }: { children: React.ReactNode; clas
   );
 }
 
+/** Aparência dos campos de texto e listas de escolha. */
+export const classeCampo =
+  "h-11 w-full rounded-lg border border-borda-campo bg-folha px-3 text-corpo text-texto transition-colors hover:border-suave focus:border-ligacao focus:outline-2 focus:outline-offset-0 focus:outline-ligacao/30 aria-invalid:border-perigo";
+
+/** Chave de ligar e desligar, com o texto à esquerda. */
+export function Interruptor({
+  ligado,
+  rotulo,
+  aoMudar,
+  children,
+}: {
+  ligado: boolean;
+  rotulo: string;
+  aoMudar: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={ligado}
+      aria-label={rotulo}
+      onClick={aoMudar}
+      className="flex h-11 w-full items-center justify-between gap-2.5 rounded-lg text-nota font-semibold whitespace-nowrap"
+    >
+      <span className={clsx(!ligado && "text-suave")}>{children}</span>
+      <span
+        className={clsx(
+          "h-6 w-10 shrink-0 rounded-full p-0.5 transition-colors duration-200",
+          ligado ? "bg-destaque" : "bg-borda-campo",
+        )}
+      >
+        <span
+          className={clsx(
+            "block size-5 rounded-full bg-white transition-transform duration-200 ease-saida",
+            ligado && "translate-x-4",
+          )}
+        />
+      </span>
+    </button>
+  );
+}
+
 // ---------------------------------------------------------------- Estrutura
 
-/** Barra no topo de cada página: trilha (onde estou) à esquerda e ações à direita. */
-export function BarraPagina({
-  trilha,
+/** Área de conteúdo das páginas. */
+export function Pagina({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <div className={clsx("w-full max-w-6xl px-4 py-6 sm:px-8 lg:px-10 lg:py-9", className)}>{children}</div>
+  );
+}
+
+/** Título da página, uma frase que explica o que há nela e as ações principais. */
+export function CabecalhoPagina({
+  titulo,
+  descricao,
   acoes,
 }: {
-  trilha: React.ReactNode;
+  titulo: React.ReactNode;
+  descricao?: React.ReactNode;
   acoes?: React.ReactNode;
 }) {
   return (
-    <div className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-3 border-b border-linha bg-painel/85 px-4 backdrop-blur sm:px-6 lg:rounded-t-xl">
-      <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">{trilha}</div>
+    <header className="flex flex-wrap items-end gap-x-6 gap-y-4">
+      <div className="min-w-0 flex-1 basis-72">
+        <h1 className="text-titulo font-bold tracking-tight">{titulo}</h1>
+        {descricao && <p className="mt-1.5 max-w-[65ch] text-suave">{descricao}</p>}
+      </div>
       {acoes && <div className="flex shrink-0 items-center gap-2">{acoes}</div>}
+    </header>
+  );
+}
+
+/** Superfície clara onde o conteúdo é lido. */
+export function Folha({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <div className={clsx("rounded-2xl bg-folha", className)}>{children}</div>;
+}
+
+export type Aba<T extends string> = { valor: T; rotulo: string; total?: number };
+
+/** Abas com contador. */
+export function Abas<T extends string>({
+  abas,
+  ativa,
+  aoMudar,
+  rotulo,
+}: {
+  abas: Aba<T>[];
+  ativa: T;
+  aoMudar: (valor: T) => void;
+  rotulo: string;
+}) {
+  return (
+    <div role="group" aria-label={rotulo} className="-mx-1 flex gap-1 overflow-x-auto p-1">
+      {abas.map((aba) => {
+        const selecionada = aba.valor === ativa;
+        return (
+          <button
+            key={aba.valor}
+            type="button"
+            aria-pressed={selecionada}
+            onClick={() => aoMudar(aba.valor)}
+            className={clsx(
+              "flex h-10 shrink-0 items-center gap-2 rounded-lg px-3.5 font-semibold whitespace-nowrap transition-colors",
+              selecionada ? "bg-texto text-folha" : "text-texto-2 hover:bg-hover",
+            )}
+          >
+            {aba.rotulo}
+            {aba.total !== undefined && (
+              <span className={clsx("tabular-nums", selecionada ? "opacity-75" : "text-suave")}>{aba.total}</span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-export function Painel({ className, children }: { className?: string; children: React.ReactNode }) {
-  return (
-    <div className={clsx("rounded-xl border border-linha bg-elevado/40", className)}>{children}</div>
-  );
-}
-
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={clsx("animate-pulse rounded-md bg-trilho", className)} />;
+  return <div className={clsx("animate-pulse rounded-lg bg-trilho/60", className)} />;
 }
 
 export function EstadoVazio({
@@ -105,111 +206,37 @@ export function EstadoVazio({
   className?: string;
 }) {
   return (
-    <div className={clsx("flex flex-col items-center px-6 py-16 text-center", className)}>
-      <div className="flex size-11 items-center justify-center rounded-xl border border-linha bg-elevado shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]">
-        <Icone className="size-5 text-suave" strokeWidth={1.75} />
-      </div>
-      <h3 className="mt-4 text-sm font-medium text-texto">{titulo}</h3>
-      {descricao && <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-suave">{descricao}</p>}
-      {acao && <div className="mt-5">{acao}</div>}
+    <div className={clsx("flex flex-col items-center px-6 py-14 text-center", className)}>
+      <Icone className="size-8 text-suave" strokeWidth={1.5} aria-hidden />
+      <h2 className="mt-4 text-sub font-semibold">{titulo}</h2>
+      {descricao && <p className="mt-1.5 max-w-[46ch] text-suave">{descricao}</p>}
+      {acao && <div className="mt-6">{acao}</div>}
     </div>
   );
 }
 
 export function ErroApi({ mensagem, aoTentar }: { mensagem: string; aoTentar?: () => void }) {
   return (
-    <div className="m-4 flex flex-col gap-4 rounded-xl border border-perigo/25 bg-perigo/[0.06] p-5 sm:m-6 sm:flex-row sm:items-center">
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-perigo/10">
-        <Plug className="size-4 text-perigo" />
-      </div>
+    <div role="alert" className="flex flex-col gap-4 rounded-2xl bg-perigo-tinta p-5 sm:flex-row sm:items-center">
+      <Unplug className="size-6 shrink-0 text-perigo" aria-hidden />
       <div className="flex-1">
-        <p className="text-sm font-medium text-texto">Sem conexão com a API</p>
-        <p className="mt-0.5 text-[13px] text-suave">{mensagem}</p>
-        <p className="mt-2 text-xs text-suave">
-          Na pasta do projeto, rode{" "}
-          <code className="rounded border border-linha bg-fundo px-1.5 py-0.5 font-mono text-texto-2">
-            uvicorn main:app --reload
-          </code>
-        </p>
+        <p className="font-semibold">Não conseguimos carregar as informações</p>
+        <p className="mt-0.5 text-texto-2">{mensagem}</p>
       </div>
       {aoTentar && (
         <Botao variante="secundario" onClick={aoTentar}>
-          Tentar novamente
+          Tentar de novo
         </Botao>
       )}
     </div>
   );
 }
 
-// ---------------------------------------------------------------- Progresso do status
-
-/** Etapas Aguardando → Em atendimento → Resolvido (usado na visão do cliente). */
-export function Etapas({ status }: { status: StatusChamado }) {
-  const atual = ORDEM_STATUS.indexOf(status);
+/** Mensagem de erro de formulário. */
+export function ErroFormulario({ children }: { children: React.ReactNode }) {
   return (
-    <ol className="grid grid-cols-3 gap-2">
-      {ORDEM_STATUS.map((s, i) => {
-        const feito = i < atual || status === "resolvido";
-        const agora = i === atual && status !== "resolvido";
-        return (
-          <li key={s}>
-            <div
-              className={clsx(
-                "h-1 rounded-full",
-                feito && "bg-destaque",
-                agora && "bg-gradient-to-r from-destaque to-destaque/20",
-                !feito && !agora && "bg-trilho",
-              )}
-            />
-            <div className="mt-2.5 flex items-center gap-1.5">
-              {feito ? (
-                <span className="flex size-4 items-center justify-center rounded-full bg-destaque">
-                  <Check className="size-2.5 text-white" strokeWidth={3} />
-                </span>
-              ) : (
-                <span
-                  className={clsx(
-                    "flex size-4 items-center justify-center rounded-full border text-[9px] font-semibold",
-                    agora ? "border-destaque text-destaque" : "border-linha text-apagado",
-                  )}
-                >
-                  {i + 1}
-                </span>
-              )}
-              <span
-                className={clsx(
-                  "text-xs font-medium",
-                  feito || agora ? "text-texto" : "text-apagado",
-                )}
-              >
-                {STATUS[s].rotulo}
-              </span>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-/** Mini barra de 3 segmentos para listas. */
-export function EtapasMini({ status }: { status: StatusChamado }) {
-  const atual = ORDEM_STATUS.indexOf(status);
-  return (
-    <span className="flex w-14 gap-0.5" aria-label={`Etapa ${atual + 1} de 3`}>
-      {ORDEM_STATUS.map((s, i) => (
-        <span
-          key={s}
-          className={clsx(
-            "h-1 flex-1 rounded-full",
-            i <= atual
-              ? status === "resolvido"
-                ? "bg-sucesso"
-                : "bg-destaque"
-              : "bg-trilho",
-          )}
-        />
-      ))}
-    </span>
+    <p role="alert" className="rounded-lg bg-perigo-tinta px-3.5 py-2.5 font-medium text-perigo">
+      {children}
+    </p>
   );
 }

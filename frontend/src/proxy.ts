@@ -16,6 +16,7 @@ const ACESSO: [prefixo: string, perfis: Perfil[]][] = [
   ["/tecnico", ["tecnico", "admin"]],
   ["/admin", ["admin"]],
   ["/chamados", ["cliente", "tecnico", "admin"]],
+  ["/conta", ["cliente", "tecnico", "admin"]],
 ];
 
 const PUBLICAS = ["/", "/cadastro"];
@@ -59,5 +60,5 @@ export function proxy(requisicao: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/cadastro", "/cliente/:path*", "/tecnico/:path*", "/admin/:path*", "/chamados/:path*"],
+  matcher: ["/", "/cadastro", "/cliente/:path*", "/tecnico/:path*", "/admin/:path*", "/chamados/:path*", "/conta"],
 };

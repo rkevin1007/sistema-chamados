@@ -1,12 +1,11 @@
 "use client";
 
-import { ArrowRight, Headset, ShieldCheck, UserRound } from "lucide-react";
+import { ChevronRight, Headset, Loader2, ShieldCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { CampoSenha } from "@/components/campo-senha";
-import { classeCampo } from "@/components/fundo-marca";
-import { Botao } from "@/components/ui";
+import { Botao, classeCampo, ErroFormulario } from "@/components/ui";
 import { api, ApiError, type Perfil } from "@/lib/api";
 import { PERFIS } from "@/lib/perfil";
 
@@ -17,6 +16,8 @@ const CONTAS_DEMO: { perfil: Perfil; email: string; icone: typeof UserRound }[] 
   { perfil: "admin", email: "admin@demo.com", icone: ShieldCheck },
 ];
 const SENHA_DEMO = "demo12345";
+// A imagem de produção é gerada com "0" (veja o Dockerfile), e os botões somem.
+const MOSTRAR_DEMO = process.env.NEXT_PUBLIC_CONTAS_DEMO !== "0";
 
 export function FormLogin() {
   const router = useRouter();
@@ -33,7 +34,7 @@ export function FormLogin() {
       const { usuario } = await api.login(emailLogin, senhaLogin);
       // Só segue o "proximo" se for um caminho interno (evita redirecionar para outro site).
       const destino =
-        proximo?.startsWith("/") && !proximo.startsWith("//") ? proximo : PERFIS[usuario.perfil].inicio;
+        proximo && /^\/(?![\\/])/.test(proximo) ? proximo : PERFIS[usuario.perfil].inicio;
       router.replace(destino);
       router.refresh();
     } catch (e) {
@@ -43,19 +44,18 @@ export function FormLogin() {
   }
 
   return (
-    <div className="rounded-2xl border border-linha bg-elevado/70 p-6 shadow-2xl shadow-sombra backdrop-blur">
-      <h2 className="text-lg font-semibold text-texto">Entrar</h2>
-      <p className="mt-1 text-[13px] text-suave">Use seu email e senha.</p>
+    <>
+      <h1 className="text-titulo font-bold tracking-tight">Entrar</h1>
 
       <form
-        className="mt-5 space-y-3"
+        className="mt-6 space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
           void entrar(email.trim(), senha, "form");
         }}
       >
         <label className="block">
-          <span className="mb-1 block text-xs text-suave">Email</span>
+          <span className="mb-1.5 block font-semibold">Email</span>
           <input
             type="email"
             required
@@ -72,47 +72,53 @@ export function FormLogin() {
           autoComplete="current-password"
           value={senha}
           onChange={(e) => setSenha(e.target.value)}
-          className={classeCampo}
         />
 
-        {erro && (
-          <p role="alert" className="rounded-lg border border-perigo/25 bg-perigo/[0.06] px-3 py-2 text-[13px] text-perigo">
-            {erro}
-          </p>
-        )}
 
-        <Botao type="submit" className="h-10 w-full" carregando={enviando === "form"} disabled={!!enviando}>
+        {erro && <ErroFormulario>{erro}</ErroFormulario>}
+
+        <Botao type="submit" tamanho="lg" className="w-full" carregando={enviando === "form"} disabled={!!enviando}>
           Entrar
-          <ArrowRight className="size-4" />
         </Botao>
       </form>
 
-      <p className="mt-4 text-center text-[13px] text-suave">
+      <p className="mt-5 text-suave">Esqueceu a senha? Peça uma nova ao administrador.</p>
+      <p className="mt-1.5 text-suave">
         Ainda não tem conta?{" "}
-        <Link href="/cadastro" className="font-medium text-destaque hover:underline">
+        <Link href="/cadastro" className="font-semibold text-ligacao underline underline-offset-4">
           Criar conta de cliente
         </Link>
       </p>
 
-      <div className="mt-6 border-t border-linha pt-5">
-        <p className="text-xs font-medium text-suave">Contas de demonstração</p>
-        <p className="mt-0.5 text-xs text-apagado">Entre com um clique para conhecer cada perfil.</p>
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          {CONTAS_DEMO.map(({ perfil, email: emailDemo, icone: Icone }) => (
-            <Botao
-              key={perfil}
-              variante="secundario"
-              className="h-auto flex-col gap-1 py-2.5"
-              carregando={enviando === perfil}
-              disabled={!!enviando}
-              onClick={() => void entrar(emailDemo, SENHA_DEMO, perfil)}
-            >
-              {enviando !== perfil && <Icone className="size-4 text-destaque" />}
-              <span className="text-xs">{PERFIS[perfil].rotulo}</span>
-            </Botao>
-          ))}
-        </div>
-      </div>
-    </div>
+      {MOSTRAR_DEMO && (
+        <section className="mt-9 border-t border-linha pt-7">
+          <h2 className="font-bold">Só quer conhecer?</h2>
+          <p className="mt-0.5 text-suave">Entre com um clique em uma conta de demonstração.</p>
+          <ul className="mt-3 divide-y divide-linha overflow-hidden rounded-2xl bg-folha">
+            {CONTAS_DEMO.map(({ perfil, email: emailDemo, icone: Icone }) => (
+              <li key={perfil}>
+                <button
+                  type="button"
+                  disabled={!!enviando}
+                  onClick={() => void entrar(emailDemo, SENHA_DEMO, perfil)}
+                  className="flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors -outline-offset-2 hover:bg-hover disabled:opacity-60"
+                >
+                  {enviando === perfil ? (
+                    <Loader2 className="size-5 shrink-0 animate-spin text-ligacao" aria-hidden />
+                  ) : (
+                    <Icone className="size-5 shrink-0 text-ligacao" aria-hidden />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{PERFIS[perfil].rotulo}</span>
+                    <span className="block text-nota text-suave">{PERFIS[perfil].descricao}</span>
+                  </span>
+                  <ChevronRight className="size-4.5 shrink-0 text-suave" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }

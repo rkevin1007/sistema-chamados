@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CampoEndereco, CampoTelefone } from "@/components/campos-contato";
 import { CampoSenha } from "@/components/campo-senha";
-import { classeCampo } from "@/components/fundo-marca";
-import { Botao } from "@/components/ui";
+import { Botao, classeCampo, ErroFormulario } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 
 /** Cadastro público: sempre cria um cliente (técnicos e admins são criados pelo admin). */
@@ -13,6 +13,8 @@ export function FormCadastro() {
   const router = useRouter();
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
+  const [telefone, setTelefone] = useState("");
+  const [endereco, setEndereco] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -24,7 +26,7 @@ export function FormCadastro() {
     setEnviando(true);
     setErro(null);
     try {
-      await api.registrar({ nome: nome.trim(), email: email.trim(), senha });
+      await api.registrar({ nome: nome.trim(), email: email.trim(), telefone, endereco: endereco.trim(), senha });
       router.replace("/cliente");
       router.refresh();
     } catch (err) {
@@ -34,60 +36,52 @@ export function FormCadastro() {
   }
 
   return (
-    <div className="rounded-2xl border border-linha bg-elevado/70 p-6 shadow-2xl shadow-sombra backdrop-blur">
-      <h1 className="text-lg font-semibold text-texto">Criar conta</h1>
-      <p className="mt-1 text-[13px] text-suave">
-        Para clientes do provedor abrirem e acompanharem chamados.
-      </p>
+    <>
+      <h1 className="text-titulo font-bold tracking-tight">Criar conta</h1>
+      <p className="mt-1.5 text-suave">Para clientes do provedor abrirem e acompanharem chamados.</p>
 
-      <form className="mt-5 space-y-3" onSubmit={enviar}>
+      <form className="mt-6 space-y-5" onSubmit={enviar}>
         <label className="block">
-          <span className="mb-1 block text-xs text-suave">Nome completo</span>
+          <span className="mb-1.5 block font-semibold">Nome completo</span>
           <input required minLength={3} autoComplete="name" value={nome} onChange={(e) => setNome(e.target.value)} className={classeCampo} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs text-suave">Email</span>
+          <span className="mb-1.5 block font-semibold">Email</span>
           <input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={classeCampo} />
         </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <CampoSenha
-            rotulo="Senha"
-            required
-            minLength={8}
-            autoComplete="new-password"
-            value={senha}
-            onChange={(e) => setSenha(e.target.value)}
-            placeholder="8+ caracteres"
-            className={classeCampo}
-          />
-          <CampoSenha
-            rotulo="Repita a senha"
-            required
-            minLength={8}
-            autoComplete="new-password"
-            value={confirmacao}
-            onChange={(e) => setConfirmacao(e.target.value)}
-            className={classeCampo}
-          />
-        </div>
+        <CampoTelefone valor={telefone} aoMudar={setTelefone} opcional />
+        <CampoEndereco valor={endereco} aoMudar={setEndereco} opcional />
+        <CampoSenha
+          rotulo="Senha"
+          required
+          minLength={8}
+          autoComplete="new-password"
+          value={senha}
+          onChange={(e) => setSenha(e.target.value)}
+          placeholder="Pelo menos 8 caracteres"
+        />
+        <CampoSenha
+          rotulo="Repita a senha"
+          required
+          minLength={8}
+          autoComplete="new-password"
+          value={confirmacao}
+          onChange={(e) => setConfirmacao(e.target.value)}
+        />
 
-        {erro && (
-          <p role="alert" className="rounded-lg border border-perigo/25 bg-perigo/[0.06] px-3 py-2 text-[13px] text-perigo">
-            {erro}
-          </p>
-        )}
+        {erro && <ErroFormulario>{erro}</ErroFormulario>}
 
-        <Botao type="submit" className="h-10 w-full" carregando={enviando}>
+        <Botao type="submit" tamanho="lg" className="w-full" carregando={enviando}>
           Criar conta e entrar
         </Botao>
       </form>
 
-      <p className="mt-4 text-center text-[13px] text-suave">
+      <p className="mt-5 text-suave">
         Já tem conta?{" "}
-        <Link href="/" className="font-medium text-destaque hover:underline">
+        <Link href="/" className="font-semibold text-ligacao underline underline-offset-4">
           Entrar
         </Link>
       </p>
-    </div>
+    </>
   );
 }

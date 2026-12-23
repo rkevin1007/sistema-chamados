@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { ExigePerfil } from "@/components/exige-perfil";
-import { FilaAtendimento } from "./fila-atendimento";
+import { Aguardando } from "./aguardando";
 
-export const metadata: Metadata = { title: "Fila de atendimento" };
+export const metadata: Metadata = { title: "Aguardando" };
 
-export default function PaginaTecnico() {
+export default function PaginaAguardando() {
   return (
     <ExigePerfil permitidos={["tecnico", "admin"]}>
-      <FilaAtendimento />
+      <Aguardando />
     </ExigePerfil>
   );
 }
