@@ -5,6 +5,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.models.enums import Categoria, Prioridade, SituacaoVisita, StatusChamado
+from app.models.ordem import OrdemServico
 from app.models.tempo import agora_utc
 from app.models.usuario import Usuario
 from app.models.visita import Visita
@@ -39,6 +40,9 @@ class Chamado(Base):
     )
 
     visitas: Mapped[list[Visita]] = relationship(order_by=Visita.id, cascade="all, delete-orphan")
+    ordens: Mapped[list[OrdemServico]] = relationship(
+        order_by=OrdemServico.id, cascade="all, delete-orphan"
+    )
 
     # Não é coluna: o service preenche com as mensagens que quem está logado ainda não leu.
     nao_lidas = 0

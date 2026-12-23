@@ -1,9 +1,10 @@
 "use client";
 
 import clsx from "clsx";
-import { FileSearch, Hand, MapPin, Phone, Router } from "lucide-react";
+import { ChevronRight, ClipboardCheck, FileSearch, Hand, MapPin, Phone, Router } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useState } from "react";
-import { api, ApiError, type Chamado, type ChamadoDetalhe, type ClienteDoChamado, type StatusChamado } from "@/lib/api";
+import { api, ApiError, type Chamado, type ChamadoDetalhe, type ClienteDoChamado, type OrdemResumo, type StatusChamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
 import { CATEGORIA, codigo, formatarData, formatarTelefone, ORDEM_STATUS, tempoDecorrido } from "@/lib/format";
 import { useAgora, useAtualizacaoAutomatica } from "@/lib/hooks";
@@ -190,10 +191,38 @@ export function FichaChamado({
               </dd>
             </div>
           </dl>
+          {!!detalhe?.ordens.length && <Ordens chamadoId={id} ordens={detalhe.ordens} />}
           <Historico historico={historico} />
         </div>
       </div>
     </article>
+  );
+}
+
+function Ordens({ chamadoId, ordens }: { chamadoId: number; ordens: OrdemResumo[] }) {
+  return (
+    <section>
+      <h2 className="font-bold">{ordens.length === 1 ? "Ordem de serviço" : "Ordens de serviço"}</h2>
+      <ul className="mt-2 space-y-2">
+        {ordens.map((o) => (
+          <li key={o.id}>
+            <Link
+              href={`/chamados/${chamadoId}/ordem/${o.id}`}
+              className="flex items-center gap-3 rounded-xl bg-tinta px-4 py-3 transition-colors hover:bg-hover"
+            >
+              <ClipboardCheck className="size-5 shrink-0 text-ligacao" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">OS {o.id}</span>
+                <span className="block text-nota text-texto-2">
+                  {formatarData(o.criado_em)}, {o.resolvido ? "assinada" : "falta terminar"}
+                </span>
+              </span>
+              <ChevronRight className="size-4.5 text-suave" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -4,7 +4,7 @@ import { CircleCheck, Hand, PlayCircle, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import type { Chamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
-import { proximaAcao, type Acao } from "@/lib/regras";
+import { podePreencherOrdem, proximaAcao, type Acao } from "@/lib/regras";
 import { useUsuario } from "@/lib/sessao";
 import { Botao } from "./ui";
 
@@ -29,6 +29,8 @@ export function BotaoProximoPasso({ chamado, aoMudar }: { chamado: Chamado; aoMu
   const acao = enviando ?? proximaAcao(chamado, usuario);
   if (!acao) return null;
 
+  // No dia da visita, o passo principal é a ordem de serviço, que já resolve o chamado.
+  const secundario = (acao.tipo === "status" && acao.status === "aberto") || podePreencherOrdem(chamado, usuario);
   const resolver = acao.tipo === "status" && acao.status === "resolvido";
 
   async function executar(acao: Acao) {
@@ -57,7 +59,7 @@ export function BotaoProximoPasso({ chamado, aoMudar }: { chamado: Chamado; aoMu
   return (
     <Botao
       tamanho="lg"
-      variante={acao.tipo === "status" && acao.status === "aberto" ? "secundario" : "primario"}
+      variante={secundario ? "secundario" : "primario"}
       carregando={enviando !== null}
       onClick={() => (resolver ? setConfirmando(true) : void executar(acao))}
     >

@@ -1,15 +1,17 @@
 "use client";
 
 import clsx from "clsx";
-import { CalendarCheck, CalendarClock, CalendarPlus, MapPin } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarPlus, ClipboardPen, MapPin } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { api, ApiError, type Chamado, type Periodo } from "@/lib/api";
 import { primeiroNome } from "@/lib/perfil";
+import { podePreencherOrdem } from "@/lib/regras";
 import { useSessao, useUsuario } from "@/lib/sessao";
 import { diaDaVisita, escreverDia, jaPassou, lerDia, PERIODO, somarDias, visitaAtiva } from "@/lib/visita";
 import { Janela } from "./janela";
 import { useToast } from "./toast";
-import { Botao, classeCampo, ErroFormulario } from "./ui";
+import { Botao, classeCampo, classesBotao, ErroFormulario } from "./ui";
 
 const PERIODOS: Periodo[] = ["manha", "tarde"];
 const DIAS_A_FRENTE = 60; // o mesmo da API
@@ -115,6 +117,12 @@ export function PainelVisita({ chamado, aoMudar }: { chamado: Chamado; aoMudar: 
       )}
       {souResponsavel && (
         <div className="mt-4 flex flex-wrap gap-2 *:grow">
+          {podePreencherOrdem(chamado, usuario) && (
+            <Link href={`/chamados/${chamado.id}/ordem`} className={clsx(classesBotao("primario", "lg"), "w-full px-3!")}>
+              <ClipboardPen className="size-4.5 shrink-0" aria-hidden />
+              Preencher ordem de serviço
+            </Link>
+          )}
           <Botao variante="secundario" onClick={() => setPasso("propor")}>
             Mudar data
           </Botao>

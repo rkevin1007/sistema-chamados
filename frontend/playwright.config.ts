@@ -18,6 +18,7 @@ export default defineConfig({
   retries: CI ? 1 : 0,
   forbidOnly: CI,
   reporter: CI ? [["list"], ["html", { open: "never" }]] : "list",
+  timeout: 60_000, // vários testes abrem duas ou três pessoas, cada uma no seu navegador
   expect: { timeout: 10_000 },
   use: {
     baseURL: "http://localhost:3010",

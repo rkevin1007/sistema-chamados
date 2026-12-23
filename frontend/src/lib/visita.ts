@@ -44,6 +44,16 @@ export function visitaCurta(visita: Visita) {
   return `${dia}, ${PERIODO[visita.periodo].rotulo.toLowerCase()}`;
 }
 
+/** Por extenso e com o ano, para documentos: "sexta-feira, 15 de janeiro de 2027". */
+export function diaPorExtenso(data: string) {
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "full" }).format(lerDia(data));
+}
+
+/** Hoje é o dia da visita, ou ele já passou. */
+export function jaChegou(visita: Visita) {
+  return visita.data <= escreverDia(new Date());
+}
+
 export function jaPassou(visita: Visita) {
   return visita.data < escreverDia(new Date());
 }

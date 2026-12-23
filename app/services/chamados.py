@@ -65,6 +65,11 @@ def _registrar_historico(
     )
 
 
+def mudar_status(chamado: Chamado, usuario: Usuario, novo: StatusChamado) -> None:
+    _registrar_historico(chamado, usuario, chamado.status, novo)
+    chamado.status = novo
+
+
 def participa_da_conversa(chamado: Chamado, usuario: Usuario) -> bool:
     """A conversa é entre duas pessoas: o cliente dono do chamado e o técnico responsável."""
     return usuario.id in (chamado.cliente_id, chamado.tecnico_id)
@@ -178,6 +183,7 @@ def buscar_chamado(sessao: Session, usuario: Usuario, chamado_id: int) -> Chamad
         .options(
             *_RELACIONADOS,
             selectinload(Chamado.historico).selectinload(HistoricoStatus.usuario),
+            selectinload(Chamado.ordens),
         )
         .execution_options(populate_existing=True)
     )
@@ -215,8 +221,7 @@ def assumir_chamado(sessao: Session, usuario: Usuario, chamado_id: int) -> Chama
 
     chamado.tecnico_id = usuario.id
     if chamado.status == StatusChamado.aberto:
-        _registrar_historico(chamado, usuario, chamado.status, StatusChamado.em_andamento)
-        chamado.status = StatusChamado.em_andamento
+        mudar_status(chamado, usuario, StatusChamado.em_andamento)
     sessao.commit()
     return buscar_chamado(sessao, usuario, chamado_id)
 
@@ -260,7 +265,6 @@ def atualizar_status(
     if novo == StatusChamado.resolvido:
         _encerrar_visita(chamado)
 
-    _registrar_historico(chamado, usuario, atual, novo)
-    chamado.status = novo
+    mudar_status(chamado, usuario, novo)
     sessao.commit()
     return buscar_chamado(sessao, usuario, chamado_id)

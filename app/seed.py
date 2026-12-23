@@ -9,6 +9,7 @@ As contas de demonstração (senha "demo12345") estão no README.
 
 import argparse
 import io
+import math
 from datetime import timedelta
 
 from PIL import Image, ImageDraw
@@ -21,9 +22,11 @@ from app.models import (
     Categoria,
     Chamado,
     Foto,
+    FotoOrdem,
     HistoricoStatus,
     LeituraConversa,
     Mensagem,
+    OrdemServico,
     Perfil,
     Periodo,
     Prioridade,
@@ -180,11 +183,27 @@ CONVERSAS = {
 # Título do chamado -> visita: (dias a partir de hoje, período, situação, endereço)
 VISITAS = {
     "Agendar visita técnica": (2, Periodo.manha, SituacaoVisita.proposta, None),
+    # Hoje: assim já dá para experimentar a ordem de serviço.
     "Instalar um segundo ponto no quarto": (
-        1,
+        0,
         Periodo.tarde,
         SituacaoVisita.confirmada,
         "Rua das Acácias, 45, Jardim América",
+    ),
+    "Sem sinal depois da chuva": (
+        -4,
+        Periodo.tarde,
+        SituacaoVisita.realizada,
+        "Rua das Acácias, 45, Jardim América",
+    ),
+}
+
+# Título do chamado -> ordem de serviço da visita: (serviço, material)
+ORDENS = {
+    "Sem sinal depois da chuva": (
+        "Troquei o cabo externo, que rompeu com o temporal, e refiz os conectores da caixa "
+        "do poste. Testei com o cliente: 300 mega no cabo e sinal estável no Wi-Fi.",
+        "18 m de cabo de fibra\n2 conectores\n1 caixa de emenda",
     ),
 }
 
@@ -208,8 +227,31 @@ def desenhar_roteador() -> bytes:
     return saida.getvalue()
 
 
+def desenhar_assinatura() -> bytes:
+    """Um rabisco de exemplo, parecido com uma assinatura feita com o dedo."""
+    imagem = Image.new("RGB", (900, 320), "white")
+    pontos = [
+        (140 + i * 2.8 + 55 * math.cos(i / 7), 170 + (85 - i * 0.3) * math.sin(i / 7) - i * 0.1)
+        for i in range(210)
+    ]
+    ImageDraw.Draw(imagem).line(pontos, fill="#1a1b2e", width=7, joint="curve")
+    saida = io.BytesIO()
+    imagem.save(saida, "PNG")
+    return saida.getvalue()
+
+
 def limpar(sessao: Session) -> None:
-    for modelo in (LeituraConversa, Foto, Mensagem, Visita, HistoricoStatus, Chamado, Usuario):
+    for modelo in (
+        LeituraConversa,
+        Foto,
+        Mensagem,
+        FotoOrdem,
+        OrdemServico,
+        Visita,
+        HistoricoStatus,
+        Chamado,
+        Usuario,
+    ):
         sessao.execute(delete(modelo))
     sessao.commit()
 
@@ -271,6 +313,21 @@ def popular(sessao: Session) -> None:
             )
             chamado.visitas.append(visita)
             texto_visita = visitas.quando(visita)
+            if titulo in ORDENS:
+                servico, material = ORDENS[titulo]
+                chamado.ordens.append(
+                    OrdemServico(
+                        visita=visita,
+                        tecnico_id=chamado.tecnico_id,
+                        servico=servico,
+                        material=material,
+                        resolvido=True,
+                        assinado_por=cliente.nome,
+                        assinatura=fotos.preparar_assinatura(desenhar_assinatura()),
+                        fotos=[FotoOrdem(**fotos.reduzir(desenhar_roteador()))],
+                        criado_em=chamado.atualizado_em,
+                    )
+                )
         sessao.add(chamado)
         sessao.flush()  # gera o id do chamado, usado pelas mensagens
         lido_ate: dict[int, int] = {}  # id do usuário -> última mensagem lida

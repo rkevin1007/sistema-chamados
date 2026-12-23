@@ -83,8 +83,34 @@ export interface Historico {
   criado_em: string;
 }
 
+export interface OrdemResumo {
+  id: number;
+  /** false = a visita foi feita, mas ainda falta algo. */
+  resolvido: boolean;
+  criado_em: string;
+}
+
+/** Ordem de serviço: o que o técnico fez na visita, com a assinatura do cliente. */
+export interface Ordem extends OrdemResumo {
+  chamado_id: number;
+  titulo: string;
+  cliente: ClienteDoChamado;
+  tecnico: UsuarioResumo;
+  visita: Visita;
+  servico: string;
+  material: string;
+  assinado_por: string;
+  fotos: { id: number; largura: number; altura: number }[];
+}
+
+export type OrdemCriar = Pick<Ordem, "servico" | "material" | "resolvido" | "assinado_por"> & {
+  assinatura: Blob;
+  fotos: Blob[];
+};
+
 export interface ChamadoDetalhe extends Chamado {
   cliente: ClienteDoChamado;
+  ordens: OrdemResumo[];
   historico: Historico[];
 }
 
@@ -258,6 +284,19 @@ export const api = {
   recusarVisita: (id: number, motivo: string) =>
     requisicao<ChamadoDetalhe>(`/chamados/${id}/visita/recusar`, json("POST", { motivo })),
   cancelarVisita: (id: number) => requisicao<ChamadoDetalhe>(`/chamados/${id}/visita`, json("DELETE")),
+
+  // Ordem de serviço da visita
+  registrarOrdem: (id: number, { assinatura, fotos, resolvido, ...textos }: OrdemCriar) => {
+    const dados = new FormData();
+    for (const [campo, valor] of Object.entries(textos)) dados.set(campo, valor);
+    dados.set("resolvido", String(resolvido));
+    dados.set("assinatura", assinatura, "assinatura.png");
+    for (const foto of fotos) dados.append("fotos", foto, "foto.jpg");
+    return requisicao<Ordem>(`/chamados/${id}/ordens`, { method: "POST", body: dados });
+  },
+  buscarOrdem: (id: number, ordemId: number) => requisicao<Ordem>(`/chamados/${id}/ordens/${ordemId}`),
+  enderecoAssinatura: (o: Ordem) => `/api/chamados/${o.chamado_id}/ordens/${o.id}/assinatura`,
+  enderecoFotoOrdem: (o: Ordem, fotoId: number) => `/api/chamados/${o.chamado_id}/ordens/${o.id}/fotos/${fotoId}`,
 
   // Administração
   indicadores: () => requisicao<Indicadores>("/indicadores"),

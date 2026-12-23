@@ -109,12 +109,12 @@ function Estrutura({ children }: { children: React.ReactNode }) {
       </a>
 
       {/* Computador: menu lateral azul */}
-      <aside className="sobre-azul fixed inset-y-0 left-0 z-30 w-64 bg-barra max-lg:hidden">
+      <aside className="sobre-azul fixed inset-y-0 left-0 z-30 w-64 bg-barra max-lg:hidden print:hidden">
         <MenuLateral />
       </aside>
 
       {/* Celular: marca em cima e navegação ao alcance do polegar, embaixo */}
-      <header className="sobre-azul sticky top-0 z-30 flex h-14 items-center bg-barra pr-1.5 pl-4 lg:hidden">
+      <header className="sobre-azul sticky top-0 z-30 flex h-14 items-center bg-barra pr-1.5 pl-4 lg:hidden print:hidden">
         <Logo />
         <BotaoTema className="ml-auto" />
         <button
@@ -127,14 +127,14 @@ function Estrutura({ children }: { children: React.ReactNode }) {
         </button>
       </header>
 
-      <main id="conteudo" className="flex min-h-[calc(100dvh-3.5rem)] flex-col pb-20 lg:min-h-dvh lg:pb-0 lg:pl-64">
+      <main id="conteudo" className="flex min-h-[calc(100dvh-3.5rem)] flex-col pb-20 lg:min-h-dvh lg:pb-0 lg:pl-64 print:p-0">
         <AvisoApi />
         {children}
       </main>
 
       <nav
         aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-linha bg-folha pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-linha bg-folha pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
       >
         <Suspense fallback={<LinksCelular ativo={null} />}>
           <ComRota>{(ativo) => <LinksCelular ativo={ativo} />}</ComRota>
@@ -235,7 +235,7 @@ function ComRota({ children }: { children: (ativo: string) => React.ReactNode })
 function useItemAtivo(caminho: string | null) {
   const usuario = useUsuario();
   const { chamados } = useChamados();
-  const id = caminho?.match(/^\/chamados\/(\d+)$/)?.[1];
+  const id = caminho?.match(/^\/chamados\/(\d+)(?:\/|$)/)?.[1];
   if (!id) return caminho;
   const chamado = chamados?.find((c) => c.id === Number(id));
   if (usuario?.perfil === "cliente") return telaDoCliente(chamado).href;

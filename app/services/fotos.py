@@ -14,8 +14,8 @@ LADO_MAXIMO = 1600
 FORMATOS = ("JPEG", "PNG", "WEBP")
 
 
-def preparar(conteudo: bytes) -> Foto:
-    """Abre a imagem e grava outra do zero, em JPEG.
+def _abrir(conteudo: bytes) -> Image.Image:
+    """Abre a imagem e desenha outra do zero, sobre fundo branco.
 
     O nome e o tipo informados por quem envia não valem nada: só passa o que o Pillow
     consegue abrir. Regravar também descarta o que vem escondido no arquivo, como o local
@@ -40,6 +40,33 @@ def preparar(conteudo: bytes) -> Foto:
     except (OSError, ValueError, SyntaxError):
         raise DadosInvalidos("Não foi possível ler esta foto. Tente outra") from None
 
+    return final
+
+
+def reduzir(conteudo: bytes) -> dict[str, int | bytes]:
+    """A foto pronta para guardar: largura, altura e dados em JPEG."""
+    final = _abrir(conteudo)
     saida = io.BytesIO()
     final.save(saida, "JPEG", quality=82, optimize=True)
-    return Foto(largura=final.width, altura=final.height, dados=saida.getvalue())
+    return {"largura": final.width, "altura": final.height, "dados": saida.getvalue()}
+
+
+def preparar(conteudo: bytes) -> Foto:
+    return Foto(**reduzir(conteudo))
+
+
+def preparar_assinatura(conteudo: bytes) -> bytes:
+    """Recorta a parte assinada e guarda em PNG. Um quadro vazio ou só um ponto não vale."""
+    try:
+        imagem = _abrir(conteudo).convert("L")
+    except DadosInvalidos:
+        raise DadosInvalidos(
+            "Não foi possível ler a assinatura. Peça para assinar de novo"
+        ) from None
+    traco = ImageOps.invert(imagem).getbbox()  # o retângulo que não é branco
+    if traco is None or traco[2] - traco[0] < imagem.width * 0.05:
+        raise DadosInvalidos("Peça a assinatura do cliente")
+    recorte = ImageOps.expand(imagem.crop(traco), border=12, fill="white")
+    saida = io.BytesIO()
+    recorte.save(saida, "PNG", optimize=True)
+    return saida.getvalue()

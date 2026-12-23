@@ -5,7 +5,7 @@ import { abrirChamado, chamar, clienteNovo, CONTAS, entrar } from "./base";
 
 const TELAS = {
   cliente: ["/cliente", "/cliente/novo", "/cliente/novo?tipo=sem_internet", "/cliente/resolvidos", "/conta"],
-  tecnico: ["/tecnico", "/tecnico/atendimentos", "/tecnico/visitas", "/tecnico/equipe", "/tecnico/resolvidos", "/chamados/8"],
+  tecnico: ["/tecnico", "/tecnico/atendimentos", "/tecnico/visitas", "/tecnico/equipe", "/tecnico/resolvidos", "/chamados/8", "/chamados/8/ordem", "/chamados/7/ordem/1"],
   admin: ["/admin", "/admin/chamados", "/admin/usuarios", "/chamados/1"],
 };
 

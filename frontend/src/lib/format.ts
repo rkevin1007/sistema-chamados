@@ -86,6 +86,11 @@ export function formatarData(iso: string) {
   return formatoData.format(Date.parse(iso)).replace(".", "");
 }
 
+/** "22 de dezembro de 2026 às 14:05". */
+export function formatarDataCompleta(iso: string) {
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short" }).format(Date.parse(iso));
+}
+
 const formatoHora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const formatoDia = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" });
 

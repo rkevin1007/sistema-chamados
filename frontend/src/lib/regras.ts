@@ -1,6 +1,6 @@
 import type { Chamado, StatusChamado, Usuario } from "./api";
 import { primeiroNome } from "./perfil";
-import { temVisitaMarcada, visitaAtiva } from "./visita";
+import { jaChegou, temVisitaMarcada, visitaAtiva } from "./visita";
 
 // Espelho das regras do back-end (app/services/chamados.py), só para a interface
 // mostrar os botões certos. Quem decide de verdade é a API: se alguém burlar a
@@ -34,6 +34,12 @@ export function proximaAcao(chamado: Chamado, usuario: Usuario | null | undefine
     aberto: "Reabrir chamado",
   }[para];
   return { tipo: "status", status: para, rotulo };
+}
+
+/** No dia da visita confirmada (ou depois), o técnico responsável registra o que fez. */
+export function podePreencherOrdem(chamado: Chamado, usuario: Usuario | null | undefined) {
+  const visita = visitaAtiva(chamado);
+  return visita?.situacao === "confirmada" && jaChegou(visita) && chamado.tecnico?.id === usuario?.id;
 }
 
 /** Admin pode tirar o chamado de um técnico e assumir ele mesmo. */
@@ -86,7 +92,12 @@ export function situacao(chamado: Chamado, usuario: Usuario | null | undefined):
     return { titulo: "Ninguém assumiu ainda", detalhe: "Ao assumir, o chamado passa a ser seu e a conversa com o cliente abre." };
   }
   if (meu && temVisitaMarcada(chamado)) {
-    return { titulo: "O cliente confirmou a visita", detalhe: "Depois de atender no local, marque como resolvido." };
+    return {
+      titulo: "O cliente confirmou a visita",
+      detalhe: podePreencherOrdem(chamado, usuario)
+        ? "No local, preencha a ordem de serviço e peça a assinatura."
+        : "No dia, você preenche a ordem de serviço por aqui.",
+    };
   }
   if (meu) {
     return chamado.status === "aberto"

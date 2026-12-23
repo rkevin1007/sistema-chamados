@@ -46,40 +46,43 @@
   color-scheme: light;
 }
 
-/* Modo escuro: quase preto, com o menu em azul profundo. */
-.dark {
-  --fundo: #08090a;
-  --folha: #131417;
-  --hover: #212227;
-  --linha: #292b31;
-  --borda-campo: #6b6f7d;
-  --trilho: #33353d;
+/* Modo escuro: quase preto, com o menu em azul profundo.
+   Só na tela: no papel, as cores são sempre as do modo claro. */
+@media screen {
+  .dark {
+    --fundo: #08090a;
+    --folha: #131417;
+    --hover: #212227;
+    --linha: #292b31;
+    --borda-campo: #6b6f7d;
+    --trilho: #33353d;
 
-  --texto: #f4f5f7;
-  --texto-2: #c9cdd8;
-  --suave: #9a9fae;
+    --texto: #f4f5f7;
+    --texto-2: #c9cdd8;
+    --suave: #9a9fae;
 
-  --destaque: #625eee;
-  --destaque-forte: #7471f5;
-  --ligacao: #a5a3ff;
-  --tinta: #1f1e40;
+    --destaque: #625eee;
+    --destaque-forte: #7471f5;
+    --ligacao: #a5a3ff;
+    --tinta: #1f1e40;
 
-  --barra: #1b194c;
-  --barra-hover: #2a2868;
-  --barra-campo: #131138;
-  --barra-suave: #bcbaf6;
+    --barra: #1b194c;
+    --barra-hover: #2a2868;
+    --barra-campo: #131138;
+    --barra-suave: #bcbaf6;
 
-  --sucesso: #45d0a0;
-  --sucesso-tinta: #0f2a22;
-  --alerta: #ff9a76;
-  --alerta-tinta: #351a11;
-  --perigo: #ff8095;
-  --perigo-tinta: #38141d;
+    --sucesso: #45d0a0;
+    --sucesso-tinta: #0f2a22;
+    --alerta: #ff9a76;
+    --alerta-tinta: #351a11;
+    --perigo: #ff8095;
+    --perigo-tinta: #38141d;
 
-  --veu: rgb(0 0 0 / 0.65);
-  --sombra: rgb(0 0 0 / 0.55);
+    --veu: rgb(0 0 0 / 0.65);
+    --sombra: rgb(0 0 0 / 0.55);
 
-  color-scheme: dark;
+    color-scheme: dark;
+  }
 }
 
 @theme inline {
@@ -229,6 +232,19 @@ dialog.janela-rapida::backdrop {
 .trajeto-entrada {
   transform-origin: top;
   animation: desenhar 0.5s var(--ease-saida) backwards;
+}
+
+/* Impressão (ordem de serviço): só o documento, em fundo branco. */
+@page {
+  margin: 14mm;
+}
+@media print {
+  html {
+    font-size: 12.5px; /* tudo encolhe junto: uma ordem comum cabe em uma folha A4 */
+  }
+  body {
+    background: #fff;
+  }
 }
 
 /* Quem pediu menos movimento no sistema operacional não vê deslocamentos. */

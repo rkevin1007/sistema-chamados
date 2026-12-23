@@ -3,6 +3,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.models.enums import Categoria, Prioridade, StatusChamado
 from app.schemas.comum import DataHoraUTC
 from app.schemas.mensagem import UltimaMensagem
+from app.schemas.ordem import OrdemResumo
 from app.schemas.usuario import ClienteDoChamado, UsuarioResumo
 from app.schemas.visita import VisitaResposta
 
@@ -51,6 +52,7 @@ class HistoricoResposta(BaseModel):
 class ChamadoDetalhe(ChamadoResposta):
     cliente: ClienteDoChamado
     historico: list[HistoricoResposta]
+    ordens: list[OrdemResumo] = Field(description="Uma por visita feita")
 
 
 class AtualizarStatus(BaseModel):

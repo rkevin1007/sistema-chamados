@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, File, Form, Query, Response, UploadFile, status
 
 from app.core.deps import ClienteDep, EquipeDep, SessaoDep, UsuarioDep
+from app.core.imagens import resposta_imagem
 from app.models import Prioridade, StatusChamado
 from app.schemas.chamado import AtualizarStatus, ChamadoCriar, ChamadoDetalhe, ChamadoResposta
 from app.schemas.comum import Pagina
@@ -115,15 +116,7 @@ def enviar_foto(
 )
 def ver_foto(chamado_id: int, mensagem_id: int, sessao: SessaoDep, usuario: UsuarioDep):
     """A imagem em si. Só quem pode ver o chamado recebe."""
-    return Response(
-        conversa.ler_foto(sessao, usuario, chamado_id, mensagem_id),
-        media_type="image/jpeg",
-        # private: só o navegador da pessoa guarda. A foto de uma mensagem nunca muda.
-        headers={
-            "Cache-Control": "private, max-age=86400, immutable",
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
+    return resposta_imagem(conversa.ler_foto(sessao, usuario, chamado_id, mensagem_id))
 
 
 @router.post("/{chamado_id}/mensagens/lidas", response_model=NaoLidas)
