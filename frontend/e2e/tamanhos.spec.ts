@@ -16,7 +16,7 @@ const APARELHOS = [
 ];
 
 const TELAS = {
-  visitante: ["/", "/cadastro"],
+  visitante: ["/", "/cadastro", "/pagina-que-nao-existe"],
   cliente: ["/cliente", "/cliente/novo", "/cliente/novo?tipo=sem_internet", "/cliente/resolvidos", "/conta", "/chamados/3"],
   tecnico: ["/tecnico", "/tecnico/atendimentos", "/tecnico/visitas", "/tecnico/equipe", "/tecnico/resolvidos", "/chamados/8", "/chamados/8/ordem", "/chamados/7/ordem/1"],
   admin: ["/admin", "/admin/chamados", "/admin/usuarios", "/admin/respostas", "/chamados/1"],

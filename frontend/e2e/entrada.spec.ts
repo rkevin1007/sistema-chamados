@@ -52,3 +52,17 @@ test("o modo escuro continua escolhido na próxima visita", async ({ browser }) 
   await expect(escuro).toHaveAttribute("aria-pressed", "true");
   await expect(pagina.locator("body")).toHaveCSS("background-color", "rgb(8, 9, 10)");
 });
+
+test("endereço que não existe explica em português e leva de volta ao início", async ({ browser, page }) => {
+  const resposta = await page.goto("/pagina-que-nao-existe");
+  expect(resposta?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Esta página não existe" })).toBeVisible();
+  await page.getByRole("link", { name: "Voltar ao início" }).click();
+  await expect(page.getByRole("heading", { name: "Entrar" })).toBeVisible();
+
+  // Quem já entrou volta para a própria área.
+  const { pagina: cliente } = await clienteNovo(browser);
+  await cliente.goto("/pagina-que-nao-existe");
+  await cliente.getByRole("link", { name: "Voltar ao início" }).click();
+  await expect(cliente).toHaveURL(/\/cliente$/);
+});
