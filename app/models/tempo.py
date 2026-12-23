@@ -5,8 +5,12 @@ from app.core.config import configuracoes
 
 
 def agora_utc() -> datetime:
-    """Data e hora atual em UTC, sem fuso (o MySQL DATETIME não guarda fuso)."""
-    return datetime.now(UTC).replace(tzinfo=None)
+    """Data e hora atual em UTC, sem fuso (o MySQL DATETIME não guarda fuso).
+
+    Sem frações de segundo, que ele também não guarda: em vez de cortar, o MySQL arredonda,
+    e o horário gravado poderia ficar meio segundo no futuro.
+    """
+    return datetime.now(UTC).replace(tzinfo=None, microsecond=0)
 
 
 def hoje() -> date:

@@ -1,9 +1,9 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import select, update
 
-from app.models import Tentativa
+from app.models import Tentativa, tempo
 from tests.conftest import SENHA
 
 
@@ -68,3 +68,19 @@ def test_tabela_nao_guarda_o_email(entrar, sessao):
     [tentativa] = sessao.scalars(select(Tentativa)).all()
     assert len(tentativa.chave) == 64
     assert "@" not in tentativa.chave
+
+
+def test_espera_nunca_passa_de_quinze_minutos(entrar, monkeypatch):
+    """O MySQL guarda segundos inteiros e arredonda: 30,6 virava 31, um horário no futuro."""
+
+    class RelogioParado(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 23, 20, 21, 30, 600_000, tzinfo=tz)
+
+    monkeypatch.setattr(tempo, "datetime", RelogioParado)
+    for _ in range(6):
+        resposta = entrar("errada123")
+
+    assert "15 minutos" in resposta.json()["detail"]
+    assert int(resposta.headers["retry-after"]) == 15 * 60
