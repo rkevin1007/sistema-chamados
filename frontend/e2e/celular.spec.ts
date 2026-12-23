@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { abrirChamado, chamar, clienteNovo, CONTAS, entrar } from "./base";
+import { expect } from "@playwright/test";
+import { abrirChamado, chamar, clienteNovo, CONTAS, entrar, test } from "./base";
 
 // Roda só no projeto "celular" (tela de um Pixel 7).
 

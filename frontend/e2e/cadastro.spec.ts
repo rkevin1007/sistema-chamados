@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { abrirChamado, campo, chamar, CONTAS, entrar, SENHA } from "./base";
+import { expect } from "@playwright/test";
+import { abrirChamado, campo, chamar, CONTAS, entrar, SENHA, test } from "./base";
 
 test("o contato do cadastro chega ao técnico e já preenche a visita", async ({ browser, page: cliente }) => {
   const nome = `Rita ${Date.now()}`;

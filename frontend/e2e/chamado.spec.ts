@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { campo, clienteNovo, CONTAS, entrar } from "./base";
+import { expect } from "@playwright/test";
+import { campo, clienteNovo, CONTAS, entrar, test } from "./base";
 
 test("do pedido à solução: cliente abre, técnico assume, os dois conversam e o chamado termina", async ({ browser }) => {
   const { pagina: cliente } = await clienteNovo(browser);

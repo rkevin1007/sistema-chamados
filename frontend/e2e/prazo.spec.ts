@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { abrirChamado, clienteNovo, CONTAS, entrar } from "./base";
+import { expect } from "@playwright/test";
+import { abrirChamado, clienteNovo, CONTAS, entrar, test } from "./base";
 
 // O seed tem um chamado de prioridade média aberto há 26 horas: passou do prazo de 24.
 const VENCIDO = "Internet cai toda noite";

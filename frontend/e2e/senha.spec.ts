@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { campo, clienteNovo, CONTAS, entrar, SENHA } from "./base";
+import { expect } from "@playwright/test";
+import { campo, clienteNovo, CONTAS, entrar, SENHA, test } from "./base";
 
 const NOVA = "novasenha123";
 

@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { abrirChamado, campo, chamar, clienteNovo, CONTAS, entrar } from "./base";
+import { expect } from "@playwright/test";
+import { abrirChamado, campo, chamar, clienteNovo, CONTAS, entrar, test } from "./base";
 
 test("admin cria um técnico, e tirar o acesso dele vale na hora", async ({ browser }) => {
   const admin = await entrar(browser, CONTAS.admin);

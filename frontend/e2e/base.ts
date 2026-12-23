@@ -1,6 +1,17 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test as original } from "@playwright/test";
 
 // Peças usadas por todos os testes de tela.
+
+/** Fecha as janelas no fim de cada teste. Abertas, elas continuariam consultando a API durante os próximos. */
+export const test = original.extend<{ fecharJanelas: void }>({
+  fecharJanelas: [
+    async ({ browser }, usar) => {
+      await usar();
+      await Promise.all(browser.contexts().map((c) => c.close()));
+    },
+    { auto: true },
+  ],
+});
 
 export const SENHA = "demo12345"; // a senha das contas de demonstração (app/seed.py)
 export const CONTAS = {

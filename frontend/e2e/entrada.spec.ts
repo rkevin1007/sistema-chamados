@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { campo, clienteNovo, SENHA } from "./base";
+import { expect } from "@playwright/test";
+import { campo, clienteNovo, SENHA, test } from "./base";
 
 test("página protegida pede login e depois volta para onde a pessoa ia", async ({ browser, page }) => {
   const { email } = await clienteNovo(browser);
