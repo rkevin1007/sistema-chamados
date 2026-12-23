@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ChartNoAxesColumn, ChevronRight, CircleCheckBig, Hourglass, MessagesSquare, Timer, type LucideIcon } from "lucide-react";
+import { AlarmClock, ChartNoAxesColumn, ChevronRight, CircleCheckBig, Hourglass, MessagesSquare, Timer, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { CartaoChamado, GradeCartoes } from "@/components/cartao-chamado";
@@ -29,6 +29,9 @@ function formatarHoras(horas: number | null) {
 
 /** A situação de hoje em uma frase: é a primeira coisa que o administrador precisa saber. */
 function resumo(dados: Indicadores) {
+  if (dados.vencidos > 0) {
+    return dados.vencidos === 1 ? "1 chamado passou do prazo" : `${dados.vencidos} chamados passaram do prazo`;
+  }
   const urgentes = dados.alta_prioridade_aguardando;
   if (urgentes > 0) {
     return urgentes === 1 ? "1 chamado urgente está aguardando" : `${urgentes} chamados urgentes estão aguardando`;
@@ -93,7 +96,7 @@ export function PainelAdmin() {
     <Pagina className="max-w-[92rem]!">
       <CabecalhoPagina titulo={resumo(dados)} descricao="Situação de agora. Os números se atualizam sozinhos." />
 
-      <ul className="mt-7 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <ul className="mt-7 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
         <Numero
           icone={Hourglass}
           rotulo="Aguardando"
@@ -115,6 +118,18 @@ export function PainelAdmin() {
           valor={dados.por_status.resolvido}
           detalhe={`${Math.round(dados.taxa_resolucao)}% de ${contar(dados.total, "chamado", "chamados")}`}
           href="/admin/chamados?status=resolvido"
+        />
+        <Numero
+          icone={AlarmClock}
+          rotulo="Fora do prazo"
+          valor={dados.vencidos}
+          detalhe={
+            dados.resolvidos_no_prazo === null
+              ? "nenhum resolvido ainda"
+              : `${Math.round(dados.resolvidos_no_prazo)}% resolvidos no prazo`
+          }
+          alerta={dados.vencidos > 0}
+          href="/admin/chamados?status=vencidos"
         />
         <Numero
           icone={Timer}

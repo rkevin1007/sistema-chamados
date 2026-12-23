@@ -20,4 +20,6 @@ class Indicadores(BaseModel):
     alta_prioridade_aguardando: int
     sem_tecnico: int
     tempo_medio_resolucao_horas: float | None
+    vencidos: int  # em aberto e fora do prazo
+    resolvidos_no_prazo: float | None  # 0 a 100
     tecnicos: list[DesempenhoTecnico]

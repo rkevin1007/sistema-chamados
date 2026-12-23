@@ -55,11 +55,9 @@ export const CATEGORIA: Record<Categoria, { rotulo: string; dica: string }> = {
 
 export const ORDEM_PRIORIDADE: Prioridade[] = ["alta", "media", "baixa"];
 
-/** Alta prioridade primeiro; dentro da mesma prioridade, o mais antigo primeiro. */
+/** Quem vence antes vem antes. O prazo já considera a prioridade (a API ordena igual). */
 export function ordenarPorUrgencia(a: Chamado, b: Chamado) {
-  const diff = PRIORIDADE[b.prioridade].peso - PRIORIDADE[a.prioridade].peso;
-  if (diff !== 0) return diff;
-  return Date.parse(a.criado_em) - Date.parse(b.criado_em);
+  return Date.parse(a.prazo) - Date.parse(b.prazo) || a.id - b.id;
 }
 
 /** Código curto do chamado: CH-12. */

@@ -4,6 +4,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.models import Chamado, HistoricoStatus, Perfil, Prioridade, StatusChamado, Usuario
+from app.models.tempo import agora_utc
 from app.schemas.indicadores import DesempenhoTecnico, Indicadores
 
 
@@ -31,18 +32,26 @@ def calcular_indicadores(sessao: Session) -> Indicadores:
 
     # Tempo de resolução: da abertura até o registro de "resolvido" no histórico.
     resolucoes = sessao.execute(
-        select(Chamado.criado_em, func.max(HistoricoStatus.criado_em))
+        select(Chamado.criado_em, Chamado.prazo, func.max(HistoricoStatus.criado_em))
         .join(HistoricoStatus, HistoricoStatus.chamado_id == Chamado.id)
         .where(
             Chamado.status == StatusChamado.resolvido,
             HistoricoStatus.status_novo == StatusChamado.resolvido,
         )
-        .group_by(Chamado.id, Chamado.criado_em)
+        .group_by(Chamado.id, Chamado.criado_em, Chamado.prazo)
     ).all()
-    tempo_medio = None
+    tempo_medio = no_prazo = None
     if resolucoes:
-        segundos = sum((fim - inicio).total_seconds() for inicio, fim in resolucoes)
+        segundos = sum((fim - inicio).total_seconds() for inicio, _, fim in resolucoes)
         tempo_medio = round(segundos / len(resolucoes) / 3600, 1)
+        cumpridos = sum(fim <= prazo for _, prazo, fim in resolucoes)
+        no_prazo = round(cumpridos / len(resolucoes) * 100, 1)
+
+    vencidos = sessao.scalar(
+        select(func.count())
+        .select_from(Chamado)
+        .where(Chamado.status != StatusChamado.resolvido, Chamado.prazo < agora_utc())
+    )
 
     # Carga de cada técnico: SUM(CASE ...) conta por status numa consulta só.
     tecnicos = sessao.execute(
@@ -71,6 +80,8 @@ def calcular_indicadores(sessao: Session) -> Indicadores:
         alta_prioridade_aguardando=matriz[Prioridade.alta][StatusChamado.aberto],
         sem_tecnico=sem_tecnico or 0,
         tempo_medio_resolucao_horas=tempo_medio,
+        vencidos=vencidos or 0,
+        resolvidos_no_prazo=no_prazo,
         tecnicos=[
             DesempenhoTecnico(id=i, nome=n, em_andamento=a, resolvidos=r) for i, n, a, r in tecnicos
         ],

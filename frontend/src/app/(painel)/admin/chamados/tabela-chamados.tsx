@@ -18,10 +18,10 @@ import {
   type Ordenacao,
   type Pagina as PaginaApi,
   type Prioridade,
-  type StatusChamado,
 } from "@/lib/api";
 import { CATEGORIA, codigo, formatarData, ORDEM_PRIORIDADE, ORDEM_STATUS, PRIORIDADE, STATUS } from "@/lib/format";
-import { useAtrasado, useCarregar } from "@/lib/hooks";
+import { useAgora, useAtrasado, useCarregar } from "@/lib/hooks";
+import { COR_PRAZO, situacaoDoPrazo } from "@/lib/prazo";
 
 const TAMANHO = 20;
 
@@ -34,7 +34,9 @@ const ORDENACOES: { valor: Ordenacao; rotulo: string }[] = [
 const ABAS = [
   { valor: "todos" as const, rotulo: "Todos" },
   ...ORDEM_STATUS.map((s) => ({ valor: s, rotulo: STATUS[s].rotulo })),
+  { valor: "vencidos" as const, rotulo: "Fora do prazo" },
 ];
+type Aba = (typeof ABAS)[number]["valor"];
 
 /** Gera um CSV (abre no Excel) com todos os chamados do filtro atual. */
 async function exportarCsv(filtros: FiltrosChamados) {
@@ -47,7 +49,7 @@ async function exportarCsv(filtros: FiltrosChamados) {
 
   const escapar = (v: string) => `"${v.replaceAll('"', '""')}"`;
   const linhas = [
-    ["Código", "Título", "Descrição", "Motivo", "Prioridade", "Status", "Cliente", "Técnico", "Aberto em"].join(";"),
+    ["Código", "Título", "Descrição", "Motivo", "Prioridade", "Status", "Cliente", "Técnico", "Aberto em", "Prazo"].join(";"),
     ...todos.map((c) =>
       [
         codigo(c.id),
@@ -59,6 +61,7 @@ async function exportarCsv(filtros: FiltrosChamados) {
         escapar(c.cliente.nome),
         escapar(c.tecnico?.nome ?? ""),
         formatarData(c.criado_em),
+        formatarData(c.prazo),
       ].join(";"),
     ),
   ];
@@ -83,7 +86,7 @@ export function TabelaChamados() {
   return (
     <Tabela
       key={parametros.toString()}
-      statusInicial={ORDEM_STATUS.find((s) => s === parametros.get("status")) ?? "todos"}
+      statusInicial={ABAS.find((a) => a.valor === parametros.get("status"))?.valor ?? "todos"}
       prioridadeInicial={ORDEM_PRIORIDADE.find((p) => p === parametros.get("prioridade")) ?? "todas"}
     />
   );
@@ -93,7 +96,7 @@ function Tabela({
   statusInicial,
   prioridadeInicial,
 }: {
-  statusInicial: StatusChamado | "todos";
+  statusInicial: Aba;
   prioridadeInicial: Prioridade | "todas";
 }) {
   const router = useRouter();
@@ -108,7 +111,8 @@ function Tabela({
 
   const buscaAtrasada = useAtrasado(busca.trim());
   const filtros: FiltrosChamados = {
-    status: status === "todos" ? undefined : status,
+    status: status === "todos" || status === "vencidos" ? undefined : status,
+    vencidos: status === "vencidos" || undefined,
     prioridade: prioridade === "todas" ? undefined : prioridade,
     busca: buscaAtrasada || undefined,
     ordenar,
@@ -236,6 +240,7 @@ function Tabela({
                       <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                         <EtiquetaStatus status={c.status} />
                         <EtiquetaPrioridade prioridade={c.prioridade} />
+                        <AvisoPrazo chamado={c} />
                       </span>
                     </span>
                   </Link>
@@ -261,8 +266,8 @@ function Tabela({
                   <th scope="col" className="w-28 px-3 py-3 font-semibold xl:w-32">
                     Prioridade
                   </th>
-                  <th scope="col" className="w-36 py-3 pr-5 pl-3 font-semibold max-xl:hidden">
-                    Aberto em
+                  <th scope="col" className="w-40 py-3 pr-5 pl-3 font-semibold max-xl:hidden">
+                    Prazo
                   </th>
                 </tr>
               </thead>
@@ -303,7 +308,8 @@ function Tabela({
                       <EtiquetaPrioridade prioridade={c.prioridade} curta />
                     </td>
                     <td className="py-3 pr-5 pl-3 whitespace-nowrap text-texto-2 max-xl:hidden">
-                      {formatarData(c.criado_em)}
+                      {formatarData(c.prazo)}
+                      <AvisoPrazo chamado={c} className="block" />
                     </td>
                   </tr>
                 ))}
@@ -325,6 +331,13 @@ function Tabela({
       </div>
     </Pagina>
   );
+}
+
+/** "vence em 1 hora" ou "venceu há 2 dias". Em dia ou resolvido, não aparece. */
+function AvisoPrazo({ chamado, className }: { chamado: Chamado; className?: string }) {
+  const prazo = situacaoDoPrazo(chamado, useAgora());
+  if (!prazo || prazo.nivel === "em_dia") return null;
+  return <span className={clsx("text-nota font-semibold", COR_PRAZO[prazo.nivel], className)}>{prazo.texto}</span>;
 }
 
 /** O motivo no quadrado dos cartões. Resolvido fica verde; urgente em aberto, laranja. */

@@ -28,6 +28,8 @@ class Chamado(Base):
     status: Mapped[StatusChamado] = mapped_column(_Status, default=StatusChamado.aberto, index=True)
     cliente_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
     tecnico_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    # Até quando deve estar resolvido (veja app/services/prazos.py).
+    prazo: Mapped[datetime] = mapped_column(DateTime, index=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora_utc, index=True)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime, default=agora_utc, onupdate=agora_utc)
 

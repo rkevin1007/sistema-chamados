@@ -17,8 +17,9 @@ from app.models import (
     StatusChamado,
     Usuario,
 )
-from app.models.tempo import hoje
+from app.models.tempo import agora_utc, hoje
 from app.schemas.chamado import ChamadoCriar
+from app.services import prazos
 
 ROTULO_STATUS = {
     StatusChamado.aberto: "Aguardando",
@@ -37,14 +38,11 @@ TRANSICOES: dict[tuple[StatusChamado, StatusChamado], set[Perfil]] = {
 ORDENACOES = {
     "recentes": (Chamado.criado_em.desc(), Chamado.id.desc()),
     "antigos": (Chamado.criado_em.asc(), Chamado.id.asc()),
-    # Mais urgentes primeiro; empate: quem espera há mais tempo.
+    # O prazo já considera a prioridade: quem vence antes vem antes. Os resolvidos ficam no fim.
     "urgencia": (
-        case(
-            (Chamado.prioridade == Prioridade.alta, 0),
-            (Chamado.prioridade == Prioridade.media, 1),
-            else_=2,
-        ),
-        Chamado.criado_em.asc(),
+        case((Chamado.status == StatusChamado.resolvido, 1), else_=0),
+        Chamado.prazo.asc(),
+        Chamado.id.asc(),
     ),
 }
 
@@ -61,13 +59,20 @@ def _registrar_historico(
     chamado: Chamado, usuario: Usuario, anterior: StatusChamado | None, novo: StatusChamado
 ) -> None:
     chamado.historico.append(
-        HistoricoStatus(usuario_id=usuario.id, status_anterior=anterior, status_novo=novo)
+        HistoricoStatus(
+            usuario_id=usuario.id,
+            status_anterior=anterior,
+            status_novo=novo,
+            criado_em=agora_utc(),  # já aqui, porque o prazo conta a partir desta hora
+        )
     )
 
 
 def mudar_status(chamado: Chamado, usuario: Usuario, novo: StatusChamado) -> None:
     _registrar_historico(chamado, usuario, chamado.status, novo)
     chamado.status = novo
+    if novo == StatusChamado.aberto:
+        prazos.recalcular(chamado)  # reabrir recomeça a contagem
 
 
 def participa_da_conversa(chamado: Chamado, usuario: Usuario) -> bool:
@@ -127,6 +132,7 @@ def _preencher_ultima_mensagem(sessao: Session, chamados: Sequence[Chamado]) -> 
 def abrir_chamado(sessao: Session, cliente: Usuario, dados: ChamadoCriar) -> Chamado:
     chamado = Chamado(**dados.model_dump(), status=StatusChamado.aberto, cliente_id=cliente.id)
     _registrar_historico(chamado, cliente, None, StatusChamado.aberto)
+    prazos.recalcular(chamado)
     sessao.add(chamado)
     sessao.commit()
     return buscar_chamado(sessao, cliente, chamado.id)
@@ -140,6 +146,7 @@ def listar_chamados(
     prioridade: Prioridade | None,
     busca: str | None,
     meus: bool,
+    vencidos: bool = False,
     ordenar: str,
     pagina: int,
     tamanho: int,
@@ -156,6 +163,10 @@ def listar_chamados(
         consulta = consulta.where(Chamado.status == status)
     if prioridade:
         consulta = consulta.where(Chamado.prioridade == prioridade)
+    if vencidos:
+        consulta = consulta.where(
+            Chamado.status != StatusChamado.resolvido, Chamado.prazo < agora_utc()
+        )
     if busca and busca.strip():
         termo = busca.strip()
         condicoes = [Chamado.titulo.ilike(f"%{termo}%"), Chamado.descricao.ilike(f"%{termo}%")]

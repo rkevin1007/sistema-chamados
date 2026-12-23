@@ -9,6 +9,7 @@ import { useChamados } from "@/lib/chamados";
 import { CATEGORIA, codigo, formatarData, formatarTelefone, ORDEM_STATUS, tempoDecorrido } from "@/lib/format";
 import { useAgora, useAtualizacaoAutomatica } from "@/lib/hooks";
 import { primeiroNome } from "@/lib/perfil";
+import { COR_PRAZO, situacaoDoPrazo } from "@/lib/prazo";
 import { podeRedistribuir, situacao } from "@/lib/regras";
 import { useUsuario } from "@/lib/sessao";
 import { BotaoProximoPasso } from "./botao-proximo-passo";
@@ -99,6 +100,8 @@ export function FichaChamado({
     }
   }
 
+  const resolvidoEm = historico?.findLast((h) => h.status_novo === "resolvido")?.criado_em;
+
   return (
     <article>
       <header>
@@ -177,6 +180,7 @@ export function FichaChamado({
                 )}
               </dd>
             </div>
+            {!ehCliente && <Prazo chamado={chamado} resolvidoEm={resolvidoEm} agora={agora} />}
             <div>
               <dt className="text-nota text-suave">Cliente</dt>
               <dd className="mt-1.5 font-semibold">
@@ -196,6 +200,29 @@ export function FichaChamado({
         </div>
       </div>
     </article>
+  );
+}
+
+/** Só para a equipe: até quando resolver e, no fim, se deu tempo. */
+function Prazo({ chamado, resolvidoEm, agora }: { chamado: Chamado; resolvidoEm?: string; agora: number | null }) {
+  const situacao = situacaoDoPrazo(chamado, agora);
+  let resultado: string | null = null;
+  if (chamado.status === "resolvido" && resolvidoEm) {
+    resultado = Date.parse(resolvidoEm) <= Date.parse(chamado.prazo) ? "Resolvido no prazo" : "Resolvido depois do prazo";
+  }
+  return (
+    <div>
+      <dt className="text-nota text-suave">Prazo</dt>
+      <dd className="mt-1">
+        <span className="font-semibold">{formatarData(chamado.prazo)}</span>
+        {situacao && (
+          <span className={clsx("block first-letter:uppercase", COR_PRAZO[situacao.nivel], situacao.nivel !== "em_dia" && "font-semibold")}>
+            {situacao.texto}
+          </span>
+        )}
+        {resultado && <span className="block text-texto-2">{resultado}</span>}
+      </dd>
+    </div>
   );
 }
 

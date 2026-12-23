@@ -34,6 +34,7 @@ def listar_chamados(
     meus: Annotated[
         bool, Query(description="Técnico: só os chamados sob sua responsabilidade")
     ] = False,
+    vencidos: Annotated[bool, Query(description="Só os que passaram do prazo")] = False,
     ordenar: Literal["recentes", "antigos", "urgencia"] = "recentes",
     pagina: Annotated[int, Query(ge=1)] = 1,
     tamanho: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -46,6 +47,7 @@ def listar_chamados(
         prioridade=prioridade,
         busca=busca,
         meus=meus,
+        vencidos=vencidos,
         ordenar=ordenar,
         pagina=pagina,
         tamanho=tamanho,

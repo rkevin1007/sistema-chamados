@@ -22,6 +22,11 @@ class Configuracoes(BaseSettings):
     # Define que dia é "hoje" ao marcar uma visita.
     fuso_horario: str = "America/Sao_Paulo"
 
+    # Prazo para resolver um chamado, em horas corridas, conforme a prioridade.
+    prazo_alta_horas: int = Field(default=4, ge=1)
+    prazo_media_horas: int = Field(default=24, ge=1)
+    prazo_baixa_horas: int = Field(default=72, ge=1)
+
     # Banco de dados (MySQL). Cada parte separada: assim nenhum caractere
     # especial da senha (como "@") quebra a URL de conexão.
     db_host: str = "localhost"

@@ -19,6 +19,7 @@ from app.models import (
     Visita,
 )
 from app.models.tempo import hoje
+from app.services import prazos
 from app.services.chamados import buscar_chamado, travar_chamado
 
 DIAS_A_FRENTE = 60
@@ -94,6 +95,7 @@ def propor(
         artigo = "no" if data.weekday() >= 5 else "na"
         texto = f"Posso fazer uma visita {artigo} {quando(nova)}. Você confirma?"
     _dizer(sessao, chamado, usuario, texto)
+    prazos.recalcular(chamado)
     sessao.commit()
     return buscar_chamado(sessao, usuario, chamado_id)
 
@@ -113,6 +115,7 @@ def confirmar(sessao: Session, cliente: Usuario, chamado_id: int, endereco: str)
     if cliente.endereco is None:
         cliente.endereco = endereco  # na próxima visita já vem preenchido
     _dizer(sessao, chamado, cliente, f"Visita confirmada: {quando(visita)}.")
+    prazos.recalcular(chamado)
     sessao.commit()
     return buscar_chamado(sessao, cliente, chamado_id)
 
@@ -130,6 +133,7 @@ def pedir_outra_data(sessao: Session, cliente: Usuario, chamado_id: int, motivo:
         cliente,
         f"Não consigo receber a visita: {quando(visita)}. {motivo}".strip(),
     )
+    prazos.recalcular(chamado)
     sessao.commit()
     return buscar_chamado(sessao, cliente, chamado_id)
 
@@ -142,5 +146,6 @@ def cancelar(sessao: Session, usuario: Usuario, chamado_id: int) -> Chamado:
     visita = _visita_ativa(chamado)
     visita.situacao = SituacaoVisita.cancelada
     _dizer(sessao, chamado, usuario, f"Cancelei a visita: {quando(visita)}.")
+    prazos.recalcular(chamado)
     sessao.commit()
     return buscar_chamado(sessao, usuario, chamado_id)

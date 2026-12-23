@@ -61,6 +61,8 @@ export interface Chamado extends ChamadoCriar {
   ultima_mensagem: Mensagem | null;
   /** A visita proposta, confirmada ou já feita. */
   visita: Visita | null;
+  /** Até quando deve estar resolvido. */
+  prazo: string;
   criado_em: string; // ISO com fuso, ex.: 2026-12-18T13:00:00Z
   atualizado_em: string;
 }
@@ -131,6 +133,10 @@ export interface Indicadores {
   alta_prioridade_aguardando: number;
   sem_tecnico: number;
   tempo_medio_resolucao_horas: number | null;
+  /** Em aberto e fora do prazo. */
+  vencidos: number;
+  /** Porcentagem dos resolvidos. null = nenhum ainda. */
+  resolvidos_no_prazo: number | null;
   tecnicos: { id: number; nome: string; em_andamento: number; resolvidos: number }[];
 }
 
@@ -144,6 +150,7 @@ export type FiltrosChamados = {
   prioridade?: Prioridade;
   busca?: string;
   meus?: boolean;
+  vencidos?: boolean;
   ordenar?: Ordenacao;
   pagina?: number;
   tamanho?: number;

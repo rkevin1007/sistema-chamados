@@ -7,6 +7,7 @@ import type { Chamado } from "@/lib/api";
 import { CATEGORIA, codigo, tempoDecorrido } from "@/lib/format";
 import { useAgora } from "@/lib/hooks";
 import { primeiroNome } from "@/lib/perfil";
+import { COR_PRAZO, situacaoDoPrazo } from "@/lib/prazo";
 import { avisoDeMensagens } from "@/lib/regras";
 import { useUsuario } from "@/lib/sessao";
 import { jaPassou, visitaAtiva, visitaCurta } from "@/lib/visita";
@@ -45,6 +46,8 @@ export function CartaoChamado({
   const ultima = chamado.ultima_mensagem;
   const novas = avisoDeMensagens(chamado.nao_lidas);
   const souCliente = usuario?.perfil === "cliente";
+  // O prazo é uma cobrança interna da equipe. Só aparece quando pede atenção.
+  const prazo = souCliente ? null : situacaoDoPrazo(chamado, agora);
 
   return (
     <li
@@ -68,7 +71,12 @@ export function CartaoChamado({
         <div className="min-w-0 flex-1 text-nota leading-tight">
           <p className="truncate font-semibold text-texto-2">{CATEGORIA[chamado.categoria].rotulo}</p>
           <p className="mt-0.5 truncate text-suave">
-            {codigo(chamado.id)}, {tempoDecorrido(ultima?.criado_em ?? chamado.criado_em, agora)}
+            {codigo(chamado.id)},{" "}
+            {prazo && prazo.nivel !== "em_dia" ? (
+              <span className={clsx("font-semibold", COR_PRAZO[prazo.nivel])}>{prazo.texto}</span>
+            ) : (
+              tempoDecorrido(ultima?.criado_em ?? chamado.criado_em, agora)
+            )}
           </p>
         </div>
         {mostrarPrioridade && !souCliente && <EtiquetaPrioridade prioridade={chamado.prioridade} curta className="self-start" />}

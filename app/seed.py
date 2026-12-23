@@ -36,7 +36,7 @@ from app.models import (
     Visita,
 )
 from app.models.tempo import agora_utc, hoje
-from app.services import fotos, visitas
+from app.services import fotos, prazos, visitas
 
 SENHA_DEMO = "demo12345"
 
@@ -328,6 +328,7 @@ def popular(sessao: Session) -> None:
                         criado_em=chamado.atualizado_em,
                     )
                 )
+        prazos.recalcular(chamado)
         sessao.add(chamado)
         sessao.flush()  # gera o id do chamado, usado pelas mensagens
         lido_ate: dict[int, int] = {}  # id do usuário -> última mensagem lida

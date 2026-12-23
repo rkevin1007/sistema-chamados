@@ -36,6 +36,9 @@ services:
       DB_SENHA: ${DB_SENHA:?preencha DB_SENHA no .env.producao}
       JWT_SEGREDO: ${JWT_SEGREDO:?preencha JWT_SEGREDO no .env.producao}
       CORS_ORIGENS: "[]"
+      PRAZO_ALTA_HORAS: ${PRAZO_ALTA_HORAS:-4}
+      PRAZO_MEDIA_HORAS: ${PRAZO_MEDIA_HORAS:-24}
+      PRAZO_BAIXA_HORAS: ${PRAZO_BAIXA_HORAS:-72}
     depends_on:
       db:
         condition: service_healthy

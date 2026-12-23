@@ -35,6 +35,7 @@ class ChamadoResposta(BaseModel):
     nao_lidas: int = Field(description="Mensagens da conversa que você ainda não leu")
     ultima_mensagem: UltimaMensagem | None = Field(description="Prévia da conversa")
     visita: VisitaResposta | None = Field(description="A visita proposta, confirmada ou feita")
+    prazo: DataHoraUTC = Field(description="Até quando o chamado deve estar resolvido")
     criado_em: DataHoraUTC
     atualizado_em: DataHoraUTC
 
