@@ -36,6 +36,7 @@ class ChamadoResposta(BaseModel):
     ultima_mensagem: UltimaMensagem | None = Field(description="Prévia da conversa")
     visita: VisitaResposta | None = Field(description="A visita proposta, confirmada ou feita")
     prazo: DataHoraUTC = Field(description="Até quando o chamado deve estar resolvido")
+    nota: int | None = Field(description="Avaliação do cliente, de 1 a 5")
     criado_em: DataHoraUTC
     atualizado_em: DataHoraUTC
 
@@ -54,7 +55,24 @@ class ChamadoDetalhe(ChamadoResposta):
     cliente: ClienteDoChamado
     historico: list[HistoricoResposta]
     ordens: list[OrdemResumo] = Field(description="Uma por visita feita")
+    comentario_nota: str | None
+    reabrir_ate: DataHoraUTC | None = Field(
+        description="Até quando o cliente pode reabrir. Nulo se não está resolvido"
+    )
 
 
 class AtualizarStatus(BaseModel):
     status: StatusChamado
+
+
+class Reabrir(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    motivo: str = Field(min_length=5, max_length=1000, examples=["Parou de novo hoje cedo."])
+
+
+class Avaliar(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    nota: int = Field(ge=1, le=5)
+    comentario: str = Field(default="", max_length=500)

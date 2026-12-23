@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { AlarmClock, ChartNoAxesColumn, ChevronRight, CircleCheckBig, Hourglass, MessagesSquare, Timer, type LucideIcon } from "lucide-react";
+import { AlarmClock, ChartNoAxesColumn, ChevronRight, CircleCheckBig, Hourglass, MessagesSquare, Star, Timer, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { CartaoChamado, GradeCartoes } from "@/components/cartao-chamado";
@@ -26,6 +26,9 @@ function formatarHoras(horas: number | null) {
   if (horas < 48) return `${horas.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} horas`;
   return contar(Math.round(horas / 24), "dia", "dias");
 }
+
+/** "4,5". null = ninguém avaliou. */
+const formatarNota = (nota: number | null) => nota?.toLocaleString("pt-BR", { minimumFractionDigits: 1 }) ?? null;
 
 /** A situação de hoje em uma frase: é a primeira coisa que o administrador precisa saber. */
 function resumo(dados: Indicadores) {
@@ -136,6 +139,12 @@ export function PainelAdmin() {
           rotulo="Tempo médio"
           valor={formatarHoras(dados.tempo_medio_resolucao_horas)}
           detalhe="da abertura à solução"
+        />
+        <Numero
+          icone={Star}
+          rotulo="Nota dos clientes"
+          valor={formatarNota(dados.nota_media) ?? "sem dados"}
+          detalhe={dados.avaliacoes ? `de 5, em ${contar(dados.avaliacoes, "avaliação", "avaliações")}` : "nenhuma avaliação ainda"}
         />
       </ul>
 
@@ -315,7 +324,7 @@ function Equipe({ tecnicos }: { tecnicos: Indicadores["tecnicos"] }) {
         </p>
       ) : (
         <>
-          <p className="mt-0.5 text-suave">Quantos chamados estão com cada técnico.</p>
+          <p className="mt-0.5 text-suave">Chamados de cada técnico e a nota média dos clientes.</p>
           <table className="mt-4 w-full">
             <thead className="text-nota text-suave">
               <tr>
@@ -327,6 +336,9 @@ function Equipe({ tecnicos }: { tecnicos: Indicadores["tecnicos"] }) {
                 </th>
                 <th scope="col" className="w-24 pb-1.5 text-right font-semibold">
                   Resolvidos
+                </th>
+                <th scope="col" className="w-14 pb-1.5 text-right font-semibold">
+                  Nota
                 </th>
               </tr>
             </thead>
@@ -341,6 +353,9 @@ function Equipe({ tecnicos }: { tecnicos: Indicadores["tecnicos"] }) {
                   </td>
                   <td className="text-right font-semibold tabular-nums">{t.em_andamento}</td>
                   <td className="text-right text-texto-2 tabular-nums">{t.resolvidos}</td>
+                  <td className="text-right font-semibold tabular-nums">
+                    {formatarNota(t.nota_media) ?? <span className="font-normal text-suave">sem</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>

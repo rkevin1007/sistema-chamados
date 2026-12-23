@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, Star } from "lucide-react";
 import Link from "next/link";
 import type { Chamado } from "@/lib/api";
 import { useChamados } from "@/lib/chamados";
@@ -53,7 +53,18 @@ function Linha({ chamado, href }: { chamado: Chamado; href: string }) {
       >
         <CircleCheck className="size-5 text-sucesso" aria-hidden />
         <span className="min-w-0">
-          <span className="block truncate font-semibold">{chamado.titulo}</span>
+          <span className="flex items-center gap-2">
+            <span className="truncate font-semibold">{chamado.titulo}</span>
+            {chamado.nota ? (
+              <span className="flex shrink-0 items-center gap-1 text-nota font-semibold text-ligacao">
+                <Star className="size-3.5 fill-current" aria-hidden />
+                <span className="sr-only">Nota </span>
+                {chamado.nota}
+              </span>
+            ) : (
+              souCliente && <span className="shrink-0 text-nota font-semibold text-ligacao">Dar nota</span>
+            )}
+          </span>
           <span className="block truncate text-nota text-suave">
             {codigo(chamado.id)}, {CATEGORIA[chamado.categoria].rotulo.toLowerCase()}
             <span className="md:hidden">, {souCliente ? tecnico : chamado.cliente.nome}</span>

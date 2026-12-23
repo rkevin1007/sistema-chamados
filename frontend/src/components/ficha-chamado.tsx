@@ -17,6 +17,7 @@ import { Conversa } from "./conversa";
 import { EtiquetaPrioridade } from "./icones";
 import { PainelVisita } from "./painel-visita";
 import { Pessoa } from "./pessoa";
+import { Avaliado, PosAtendimento } from "./pos-atendimento";
 import { Trajeto } from "./trajeto";
 import { Botao, EstadoVazio, ErroApi, Skeleton } from "./ui";
 
@@ -102,6 +103,9 @@ export function FichaChamado({
 
   const resolvidoEm = historico?.findLast((h) => h.status_novo === "resolvido")?.criado_em;
 
+  // A lista muda antes do detalhe: só mostra quando os dois concordam que terminou.
+  const avaliavel = chamado.status === "resolvido" && detalhe?.status === "resolvido" ? detalhe : null;
+
   return (
     <article>
       <header>
@@ -144,6 +148,17 @@ export function FichaChamado({
           {ehCliente && (
             <div className="mt-5 empty:hidden">
               <PainelVisita chamado={chamado} aoMudar={aposMudar} />
+              {avaliavel && (
+                <PosAtendimento
+                  // Resolvido de novo depois de reabrir: a avaliação começa do zero.
+                  key={avaliavel.reabrir_ate}
+                  chamado={avaliavel}
+                  aoMudar={(atualizado) => {
+                    setDetalhe(atualizado);
+                    aposMudar(atualizado);
+                  }}
+                />
+              )}
             </div>
           )}
         </section>
@@ -181,6 +196,14 @@ export function FichaChamado({
               </dd>
             </div>
             {!ehCliente && <Prazo chamado={chamado} resolvidoEm={resolvidoEm} agora={agora} />}
+            {!ehCliente && avaliavel?.nota && (
+              <div>
+                <dt className="text-nota text-suave">Nota do cliente</dt>
+                <dd>
+                  <Avaliado nota={avaliavel.nota} comentario={avaliavel.comentario_nota} />
+                </dd>
+              </div>
+            )}
             <div>
               <dt className="text-nota text-suave">Cliente</dt>
               <dd className="mt-1.5 font-semibold">

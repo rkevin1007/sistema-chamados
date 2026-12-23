@@ -71,8 +71,12 @@ def _registrar_historico(
 def mudar_status(chamado: Chamado, usuario: Usuario, novo: StatusChamado) -> None:
     _registrar_historico(chamado, usuario, chamado.status, novo)
     chamado.status = novo
-    if novo == StatusChamado.aberto:
-        prazos.recalcular(chamado)  # reabrir recomeça a contagem
+    if novo == StatusChamado.aberto:  # reabrir
+        prazos.recalcular(chamado)  # recomeça a contagem
+        chamado.nota = chamado.comentario_nota = None  # a nota era do atendimento anterior
+        # Continua com o mesmo técnico. Se a conta dele foi desativada, volta para a fila.
+        if chamado.tecnico and not chamado.tecnico.ativo:
+            chamado.tecnico_id = None
 
 
 def participa_da_conversa(chamado: Chamado, usuario: Usuario) -> bool:

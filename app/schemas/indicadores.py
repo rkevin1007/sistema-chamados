@@ -8,6 +8,7 @@ class DesempenhoTecnico(BaseModel):
     nome: str
     em_andamento: int
     resolvidos: int
+    nota_media: float | None  # 1 a 5
 
 
 class Indicadores(BaseModel):
@@ -22,4 +23,6 @@ class Indicadores(BaseModel):
     tempo_medio_resolucao_horas: float | None
     vencidos: int  # em aberto e fora do prazo
     resolvidos_no_prazo: float | None  # 0 a 100
+    nota_media: float | None  # 1 a 5
+    avaliacoes: int
     tecnicos: list[DesempenhoTecnico]

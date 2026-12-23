@@ -1,8 +1,9 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import DateTime, Enum, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.config import configuracoes
 from app.db.base import Base
 from app.models.enums import Categoria, Prioridade, SituacaoVisita, StatusChamado
 from app.models.ordem import OrdemServico
@@ -30,6 +31,9 @@ class Chamado(Base):
     tecnico_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"), index=True)
     # Até quando deve estar resolvido (veja app/services/prazos.py).
     prazo: Mapped[datetime] = mapped_column(DateTime, index=True)
+    # Avaliação do cliente, de 1 a 5, depois de resolvido.
+    nota: Mapped[int | None]
+    comentario_nota: Mapped[str | None] = mapped_column(String(500))
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora_utc, index=True)
     atualizado_em: Mapped[datetime] = mapped_column(DateTime, default=agora_utc, onupdate=agora_utc)
 
@@ -50,6 +54,16 @@ class Chamado(Base):
     nao_lidas = 0
     # Também não é coluna: a mensagem mais recente da conversa (ou None).
     ultima_mensagem = None
+
+    @property
+    def reabrir_ate(self) -> datetime | None:
+        """Até quando o cliente pode avisar que o problema voltou. None se não está resolvido."""
+        if self.status != StatusChamado.resolvido:
+            return None
+        resolvido_em = max(
+            h.criado_em for h in self.historico if h.status_novo == StatusChamado.resolvido
+        )
+        return resolvido_em + timedelta(days=configuracoes.dias_para_reabrir)
 
     @property
     def visita(self) -> Visita | None:

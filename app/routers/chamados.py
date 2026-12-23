@@ -5,13 +5,20 @@ from fastapi import APIRouter, File, Form, Query, Response, UploadFile, status
 from app.core.deps import ClienteDep, EquipeDep, SessaoDep, UsuarioDep
 from app.core.imagens import resposta_imagem
 from app.models import Prioridade, StatusChamado
-from app.schemas.chamado import AtualizarStatus, ChamadoCriar, ChamadoDetalhe, ChamadoResposta
+from app.schemas.chamado import (
+    AtualizarStatus,
+    Avaliar,
+    ChamadoCriar,
+    ChamadoDetalhe,
+    ChamadoResposta,
+    Reabrir,
+)
 from app.schemas.comum import Pagina
 from app.schemas.mensagem import MarcarLidas, MensagemCriar, MensagemResposta, NaoLidas
 from app.schemas.visita import VisitaConfirmar, VisitaPropor, VisitaRecusar
 from app.services import chamados as servico
 from app.services import mensagens as conversa
-from app.services import visitas
+from app.services import pos_atendimento, visitas
 
 router = APIRouter(prefix="/chamados", tags=["Chamados"])
 
@@ -70,8 +77,20 @@ def assumir_chamado(chamado_id: int, sessao: SessaoDep, usuario: EquipeDep):
 def atualizar_status(
     chamado_id: int, dados: AtualizarStatus, sessao: SessaoDep, usuario: EquipeDep
 ):
-    """Aguardando → em atendimento → resolvido. Só o admin reabre (resolvido → aguardando)."""
+    """Aguardando → em atendimento → resolvido. O admin reabre (resolvido → aguardando)."""
     return servico.atualizar_status(sessao, usuario, chamado_id, dados.status)
+
+
+@router.post("/{chamado_id}/reabrir", response_model=ChamadoDetalhe)
+def reabrir_chamado(chamado_id: int, dados: Reabrir, sessao: SessaoDep, cliente: ClienteDep):
+    """O cliente avisa que o problema voltou, até alguns dias depois de resolvido."""
+    return pos_atendimento.reabrir(sessao, cliente, chamado_id, dados.motivo)
+
+
+@router.post("/{chamado_id}/avaliacao", response_model=ChamadoDetalhe)
+def avaliar_chamado(chamado_id: int, dados: Avaliar, sessao: SessaoDep, cliente: ClienteDep):
+    """O cliente dá uma nota ao atendimento. Enviar de novo troca a nota anterior."""
+    return pos_atendimento.avaliar(sessao, cliente, chamado_id, dados.nota, dados.comentario)
 
 
 @router.get("/{chamado_id}/mensagens", response_model=list[MensagemResposta])

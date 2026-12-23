@@ -11,7 +11,7 @@ export function Resolvidos() {
     <TelaChamados
       titulo={TELAS_CLIENTE.resolvidos.rotulo}
       filtro={(c) => c.status === "resolvido"}
-      descricao="Aqui ficam as conversas e as soluções. Se um problema voltar, abra um novo chamado."
+      descricao="Abra um chamado para dar uma nota ao atendimento ou avisar que o problema voltou."
       vazio={{
         icone: Archive,
         titulo: "Nada resolvido ainda",

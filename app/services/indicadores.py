@@ -8,6 +8,11 @@ from app.models.tempo import agora_utc
 from app.schemas.indicadores import DesempenhoTecnico, Indicadores
 
 
+def _arredondar(media) -> float | None:
+    """O MySQL devolve a média como Decimal, e o SQLite como float."""
+    return None if media is None else round(float(media), 1)
+
+
 def calcular_indicadores(sessao: Session) -> Indicadores:
     # Uma consulta só: SELECT prioridade, status, COUNT(*) ... GROUP BY prioridade, status
     linhas = sessao.execute(
@@ -53,6 +58,11 @@ def calcular_indicadores(sessao: Session) -> Indicadores:
         .where(Chamado.status != StatusChamado.resolvido, Chamado.prazo < agora_utc())
     )
 
+    # AVG e COUNT ignoram os chamados sem nota.
+    nota_media, avaliacoes = sessao.execute(
+        select(func.avg(Chamado.nota), func.count(Chamado.nota))
+    ).one()
+
     # Carga de cada técnico: SUM(CASE ...) conta por status numa consulta só.
     tecnicos = sessao.execute(
         select(
@@ -64,6 +74,7 @@ def calcular_indicadores(sessao: Session) -> Indicadores:
             func.coalesce(
                 func.sum(case((Chamado.status == StatusChamado.resolvido, 1), else_=0)), 0
             ),
+            func.avg(Chamado.nota),
         )
         .outerjoin(Chamado, Chamado.tecnico_id == Usuario.id)
         .where(Usuario.perfil == Perfil.tecnico, Usuario.ativo.is_(True))
@@ -82,7 +93,12 @@ def calcular_indicadores(sessao: Session) -> Indicadores:
         tempo_medio_resolucao_horas=tempo_medio,
         vencidos=vencidos or 0,
         resolvidos_no_prazo=no_prazo,
+        nota_media=_arredondar(nota_media),
+        avaliacoes=avaliacoes,
         tecnicos=[
-            DesempenhoTecnico(id=i, nome=n, em_andamento=a, resolvidos=r) for i, n, a, r in tecnicos
+            DesempenhoTecnico(
+                id=i, nome=n, em_andamento=a, resolvidos=r, nota_media=_arredondar(media)
+            )
+            for i, n, a, r, media in tecnicos
         ],
     )

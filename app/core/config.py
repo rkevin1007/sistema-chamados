@@ -27,6 +27,9 @@ class Configuracoes(BaseSettings):
     prazo_media_horas: int = Field(default=24, ge=1)
     prazo_baixa_horas: int = Field(default=72, ge=1)
 
+    # Por quantos dias, depois de resolvido, o cliente pode reabrir o próprio chamado.
+    dias_para_reabrir: int = Field(default=7, ge=0)
+
     # Banco de dados (MySQL). Cada parte separada: assim nenhum caractere
     # especial da senha (como "@") quebra a URL de conexão.
     db_host: str = "localhost"

@@ -208,6 +208,13 @@ ORDENS = {
 }
 
 
+# Título do chamado -> avaliação do cliente. O da Maria fica sem nota, para experimentar.
+NOTAS = {
+    "Trocar senha do Wi-Fi": (5, "Explicou com calma, fiz tudo pelo celular."),
+    "Sem sinal depois da chuva": (4, None),
+}
+
+
 def desenhar_roteador() -> bytes:
     """Uma "foto" de exemplo: roteador com a luz de internet vermelha."""
     imagem = Image.new("RGB", (1200, 800), "#c9b79c")
@@ -302,6 +309,7 @@ def popular(sessao: Session) -> None:
             chamado.status = novo_status
             chamado.tecnico_id = autor.id
             chamado.atualizado_em = quando
+        chamado.nota, chamado.comentario_nota = NOTAS.get(titulo, (None, None))
         texto_visita = ""
         if titulo in VISITAS:
             dias, periodo, situacao, endereco = VISITAS[titulo]

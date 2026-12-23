@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { CalendarClock, Gauge, MessageCircleQuestion, SlidersHorizontal, WifiOff, type LucideIcon } from "lucide-react";
+import { CalendarClock, Gauge, MessageCircleQuestion, SlidersHorizontal, Star, WifiOff, type LucideIcon } from "lucide-react";
 import type { Categoria, Prioridade, StatusChamado } from "@/lib/api";
 import { PRIORIDADE, STATUS } from "@/lib/format";
 
@@ -91,6 +91,17 @@ export function IconePrioridade({
         ))
       )}
     </svg>
+  );
+}
+
+/** Avaliação do cliente em estrelas cheias e vazias. */
+export function Estrelas({ nota, className }: { nota: number; className?: string }) {
+  return (
+    <span role="img" aria-label={`Nota ${nota} de 5`} className={clsx("flex gap-0.5", className)}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Star key={n} className={clsx("size-5", n <= nota ? "fill-current text-ligacao" : "text-borda-campo")} strokeWidth={1.6} />
+      ))}
+    </span>
   );
 }
 

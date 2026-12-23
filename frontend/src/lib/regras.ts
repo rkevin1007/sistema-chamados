@@ -58,6 +58,12 @@ export function situacao(chamado: Chamado, usuario: Usuario | null | undefined):
   const meu = tecnico !== null && tecnico.id === usuario?.id;
 
   if (usuario?.perfil === "cliente") {
+    if (chamado.status === "aberto" && tecnico) {
+      return {
+        titulo: "Seu chamado foi reaberto",
+        detalhe: `${primeiroNome(tecnico.nome)} vai retomar o atendimento, e a conversa volta por aqui.`,
+      };
+    }
     if (chamado.status === "aberto") {
       return {
         titulo: "Seu chamado está na fila",
@@ -76,7 +82,7 @@ export function situacao(chamado: Chamado, usuario: Usuario | null | undefined):
         detalhe: "Responda às perguntas na conversa. Muita coisa se resolve por ali.",
       };
     }
-    return { titulo: "Chamado resolvido", detalhe: "Se o problema voltar, abra um novo chamado." };
+    return { titulo: "Chamado resolvido", detalhe: "A conversa fica guardada aqui para consulta." };
   }
 
   if (chamado.status === "resolvido") {
@@ -85,7 +91,7 @@ export function situacao(chamado: Chamado, usuario: Usuario | null | undefined):
       detalhe:
         usuario?.perfil === "admin"
           ? "Se o problema voltou, você pode reabrir."
-          : "Só um administrador pode reabrir este chamado.",
+          : "Se o problema voltar, o cliente pode reabrir por alguns dias. O chamado volta para o mesmo técnico.",
     };
   }
   if (!tecnico) {

@@ -63,6 +63,8 @@ export interface Chamado extends ChamadoCriar {
   visita: Visita | null;
   /** Até quando deve estar resolvido. */
   prazo: string;
+  /** Avaliação do cliente, de 1 a 5. null = ainda não avaliou. */
+  nota: number | null;
   criado_em: string; // ISO com fuso, ex.: 2026-12-18T13:00:00Z
   atualizado_em: string;
 }
@@ -113,6 +115,9 @@ export type OrdemCriar = Pick<Ordem, "servico" | "material" | "resolvido" | "ass
 export interface ChamadoDetalhe extends Chamado {
   cliente: ClienteDoChamado;
   ordens: OrdemResumo[];
+  comentario_nota: string | null;
+  /** Até quando o cliente pode reabrir. null = não está resolvido. */
+  reabrir_ate: string | null;
   historico: Historico[];
 }
 
@@ -137,7 +142,10 @@ export interface Indicadores {
   vencidos: number;
   /** Porcentagem dos resolvidos. null = nenhum ainda. */
   resolvidos_no_prazo: number | null;
-  tecnicos: { id: number; nome: string; em_andamento: number; resolvidos: number }[];
+  /** De 1 a 5. null = nenhuma avaliação ainda. */
+  nota_media: number | null;
+  avaliacoes: number;
+  tecnicos: { id: number; nome: string; em_andamento: number; resolvidos: number; nota_media: number | null }[];
 }
 
 export interface StatusApi {
@@ -291,6 +299,12 @@ export const api = {
   recusarVisita: (id: number, motivo: string) =>
     requisicao<ChamadoDetalhe>(`/chamados/${id}/visita/recusar`, json("POST", { motivo })),
   cancelarVisita: (id: number) => requisicao<ChamadoDetalhe>(`/chamados/${id}/visita`, json("DELETE")),
+
+  // Depois de resolvido (só o cliente dono)
+  reabrir: (id: number, motivo: string) =>
+    requisicao<ChamadoDetalhe>(`/chamados/${id}/reabrir`, { method: "POST", body: JSON.stringify({ motivo }) }),
+  avaliar: (id: number, nota: number, comentario: string) =>
+    requisicao<ChamadoDetalhe>(`/chamados/${id}/avaliacao`, { method: "POST", body: JSON.stringify({ nota, comentario }) }),
 
   // Ordem de serviço da visita
   registrarOrdem: (id: number, { assinatura, fotos, resolvido, ...textos }: OrdemCriar) => {
