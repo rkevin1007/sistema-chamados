@@ -12,14 +12,21 @@ Num provedor pequeno, os pedidos de suporte chegam por telefone e mensagem e se 
 
 Aqui, cada pedido vira um chamado com dono, responsável, prioridade e status. Toda mudança fica registrada com quem fez e quando.
 
+## Como funciona
+
+![Animação: a cliente abre um chamado, o técnico assume, responde com um toque, marca como resolvido e a cliente dá nota cinco](docs/imagens/demonstracao.gif)
+
 ## Capturas de tela
 
-<!-- TODO: colocar as imagens em docs/imagens/ e trocar cada linha por ![descrição](docs/imagens/arquivo.png) -->
+| A fila do técnico, por urgência | O chamado, com a conversa e a ficha ao lado |
+| :---: | :---: |
+| ![Tela Aguardando, com os chamados separados por prioridade e o botão Assumir](docs/imagens/aguardando.png) | ![Tela de um chamado em atendimento, com a foto do roteador na conversa](docs/imagens/detalhe.png) |
+| **O painel do administrador** | **A entrada, com contas de demonstração** |
+| ![Painel com os totais, o que passou do prazo e a nota dos clientes](docs/imagens/painel.png) | ![Tela de login](docs/imagens/login.png) |
 
-- 📷 *Captura pendente: tela de login (`docs/imagens/login.png`)*
-- 📷 *Captura pendente: chamados aguardando, na visão do técnico (`docs/imagens/aguardando.png`)*
-- 📷 *Captura pendente: detalhe do chamado com histórico (`docs/imagens/detalhe.png`)*
-- 📷 *Captura pendente: painel do administrador (`docs/imagens/painel.png`)*
+No celular, para o cliente, o técnico e o administrador:
+
+![Três telas de celular: os chamados do cliente, a conversa do técnico e o painel do administrador](docs/imagens/celular.png)
 
 ## O que cada perfil faz
 
